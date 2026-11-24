@@ -2,7 +2,7 @@
 #
 # <yolo_detect.py>  YOLO 동물·사람 탐지 (ar.py 에서 사용)
 #
-# 사람 모델(person_yolo26n_ncnn)과 노루·멧돼지 모델(animal_yolo26n_ncnn)을 별도 스레드에서 돌립니다.
+# 사람 모델(person_yolo26n_ncnn_model)과 노루·멧돼지 모델(animal_yolo26n_ncnn_model)을 별도 스레드에서 돌립니다.
 # 주행 루프는 submit() 으로 최신 화면만 넘기고 기다리지 않으므로 조향이 늦어지지 않습니다.
 # 탐지가 주행보다 느리면 그 사이 화면은 건너뜁니다.
 #
@@ -16,8 +16,8 @@ import os
 import threading
 import time
 
-PERSON_DIR = 'person_yolo26n_ncnn'      # COCO 사전학습 모델 (person 만 사용)
-ANIMAL_DIR = 'animal_yolo26n_ncnn'      # 노루·멧돼지 학습 모델
+PERSON_DIR = 'person_yolo26n_ncnn_model'      # COCO 사전학습 모델 (person 만 사용)
+ANIMAL_DIR = 'animal_yolo26n_ncnn_model'      # 노루·멧돼지 학습 모델
 PERSON_IMGSZ = 416                      # 모델을 만든 크기와 같아야 합니다 (metadata.yaml)
 ANIMAL_IMGSZ = 640
 DETECT_CONF = 0.25                      # 이 신뢰도 이상만 탐지로 봅니다 (벤치마크와 같은 값)

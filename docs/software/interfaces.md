@@ -94,16 +94,16 @@
 ```
 aicar/<프로젝트>/
   _<프로젝트>_model_check.pt           ← IF-03
-  person_yolo26n_ncnn/                 ← 사람 모델
+  person_yolo26n_ncnn_model/                 ← 사람 모델
     model.ncnn.param  model.ncnn.bin  metadata.yaml
-  animal_yolo26n_ncnn/                 ← 노루, 멧돼지 모델
+  animal_yolo26n_ncnn_model/                 ← 노루, 멧돼지 모델
     model.ncnn.param  model.ncnn.bin  metadata.yaml
 ```
 
 | 모델 | 폴더 이름 | 입력 크기 | 쓰는 클래스 | 학습 |
 |------|-----------|-----------|-------------|------|
-| 사람 | `person_yolo26n_ncnn` | 416 | `person` | COCO 사전학습 그대로 (변환만) |
-| 동물 | `animal_yolo26n_ncnn` | 640 | `wild_boar` (지금 시험용으로 멧돼지만. 노루는 `ANIMAL_NAMES`에 `roe_deer`를 다시 넣으면 씀) | 팀 데이터로 학습 |
+| 사람 | `person_yolo26n_ncnn_model` | 416 | `person` | COCO 사전학습 그대로 (변환만) |
+| 동물 | `animal_yolo26n_ncnn_model` | 640 | `wild_boar` (지금 시험용으로 멧돼지만. 노루는 `ANIMAL_NAMES`에 `roe_deer`를 다시 넣으면 씀) | 팀 데이터로 학습 |
 
 클래스 번호와 이름 (`yolo/train/data.yaml`):
 

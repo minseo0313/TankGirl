@@ -15,8 +15,8 @@ from pathlib import Path
 def parse_args():
     yolo_dir = Path(__file__).resolve().parents[1]  # 저장소의 yolo/ 폴더
     p = argparse.ArgumentParser(description="Benchmark Person/Animal NCNN models on Raspberry Pi (no actuation).")
-    p.add_argument('--person-model', type=Path, default=yolo_dir/'models/person_yolo26n_ncnn')
-    p.add_argument('--animal-model', type=Path, default=yolo_dir/'models/animal_yolo26n_ncnn')
+    p.add_argument('--person-model', type=Path, default=yolo_dir/'models/person_yolo26n_ncnn_model')
+    p.add_argument('--animal-model', type=Path, default=yolo_dir/'models/animal_yolo26n_ncnn_model')
     p.add_argument('--source', choices=['camera', 'video', 'images'], default='camera')
     p.add_argument('--camera', type=int, default=0, help='OpenCV video capture index (USB/V4L2 camera)')
     p.add_argument('--video', type=Path, help='Video path if --source video')
