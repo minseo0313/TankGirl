@@ -24,6 +24,8 @@ DETECT_CONF = 0.25                      # 이 신뢰도 이상만 탐지로 봅�
 DETECT_HOLD_SEC = 1.0                   # 마지막 탐지 후 이 시간 동안 탐지 상태를 유지 (한두 장 놓쳐도 깜빡이지 않게)
 # shortcut: 시험을 위해 우선 클래스 2번(wild_boar, 멧돼지)만 동물로 탐지. 노루도 쓰려면 'roe_deer' 를 다시 넣기
 ANIMAL_NAMES = ('wild_boar',)
+# shortcut: 시험을 위해 사람 모델을 끔 → 사람을 봐도 차가 서지 않음(SAFE-03, SAFE-06 꺼짐). 사람 근처에서 주행하기 전에 True 로
+PERSON_ON = False
 
 def hasModels(modelDir):
     '''modelDir 안에 사람·동물 모델 폴더가 모두 있으면 True.'''
@@ -36,14 +38,17 @@ def detectState(now, lastPerson, lastAnimal, hold=DETECT_HOLD_SEC):
 class Detector:
     def __init__(self, modelDir):
         from ultralytics import YOLO       # 무거운 라이브러리라 탐지 모델이 있을 때만 불러옵니다
-        self.person = YOLO(os.path.join(modelDir, PERSON_DIR), task='detect')
+        self.person = YOLO(os.path.join(modelDir, PERSON_DIR), task='detect') if PERSON_ON else None
         self.animal = YOLO(os.path.join(modelDir, ANIMAL_DIR), task='detect')
-        self.personIds = [k for k, v in self.person.names.items() if v == 'person']
+        self.personIds = [k for k, v in self.person.names.items() if v == 'person'] if PERSON_ON else []
         self.animalIds = [k for k, v in self.animal.names.items() if v in ANIMAL_NAMES]
-        if not self.personIds or not self.animalIds:
+        if (PERSON_ON and not self.personIds) or not self.animalIds:
             raise ValueError('모델 클래스가 예상과 다릅니다. person=%s animal=%s'
-                             % (self.person.names, self.animal.names))
+                             % (self.person and self.person.names, self.animal.names))
+        if not PERSON_ON:
+            print('[탐지] 사람 모델 꺼짐 (yolo_detect.py PERSON_ON) → 멧돼지만 탐지, 사람을 봐도 서지 않습니다')
         self.lock = threading.Lock()
+        self.ready = threading.Event()     # 새 화면이 오면 깨움. 탐지가 꺼져 화면이 안 오면 스레드는 잠든 채 CPU 를 안 씀
         self.conf = DETECT_CONF            # ar.py 가 설정(settings.py)이 바뀌면 다시 넣습니다
         self.hold = DETECT_HOLD_SEC
         self.frame = None                  # 다음에 탐지할 화면 (주행 루프가 계속 덮어씀)
@@ -58,6 +63,7 @@ class Detector:
         '''주행 루프에서 화면 1장마다 부릅니다. 기다리지 않습니다.'''
         with self.lock:
             self.frame = frame
+        self.ready.set()
 
     def state(self):
         '''(사람 있음, 동물 있음, 박스 목록, 탐지 시간 mS) 를 돌려줍니다.'''
@@ -74,14 +80,15 @@ class Detector:
     def _run(self):
         try:
             while True:
+                self.ready.wait()
                 with self.lock:
                     frame, self.frame = self.frame, None
+                    self.ready.clear()
                 if frame is None:
-                    time.sleep(0.01)
                     continue
                 t0 = time.time()
-                boxes = (self._predict(self.person, frame, self.personIds, PERSON_IMGSZ)
-                         + self._predict(self.animal, frame, self.animalIds, ANIMAL_IMGSZ))
+                boxes = ((self._predict(self.person, frame, self.personIds, PERSON_IMGSZ) if self.person else [])
+                         +self._predict(self.animal, frame, self.animalIds, ANIMAL_IMGSZ))
                 now = time.time()
                 with self.lock:
                     self.boxes = boxes

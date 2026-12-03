@@ -133,7 +133,7 @@ python3 gi.py wayA
 #    1 주행 이미지: 차선 영역(사각형)만 잘라 wayA/ 에 P0001__+12.png 형식으로 저장 (자율주행 CNN 학습용)
 #    2 객체 탐지 이미지: 카메라 원본 640x480 을 yolo_raw/<날짜>/ 에 저장 (YOLO 라벨링용, 프로젝트 이름 필요 없음)
 #      [P] 또는 마우스 가운데 = 1장, 마우스 왼쪽(녹화) = 1초마다 1장, 오른쪽 = 멈춤
-#    서보1 [1]/[2] 왼쪽·오른쪽 계속 (한 번 더 누르면 정지)  [3]/[4] 왼쪽·오른쪽 10°  [5] 정지  (서보2 는 Q W E R T, [0] 둘 다 정지)
+#    서보1 [1]/[2] 왼쪽·오른쪽 계속 (한 번 더 누르면 정지)  [3]/[4] 왼쪽·오른쪽 10°  [5] 정지  (서보2 는 Q W E R T, gi.py 는 [0] 둘 다 정지)
 
 # 2. 데이터 편집 후 학습
 python3 dl.py wayA
@@ -144,7 +144,7 @@ python3 dl.py wayA
 #    주행 + 탐지를 함께 학습하려면 yolo/train/train_all.ipynb (docs/software/YOLO.md)
 #    → wayA_models.zip 을 aicar/ 에서 풀기 (wayA/ 에 .pt 와 YOLO 모델이 함께 놓임)
 
-# 4. 자율주행 - [G] 시작, [D] 거리센서, [O] YOLO 탐지 켜기·끄기, [Space] 정지, [X] 종료
+# 4. 자율주행 - [G] 시작, [D] 거리센서, [O] YOLO 탐지 켜기·끄기, [9] 탐지 켜기, [0] 탐지 끄기, [Space] 정지, [X] 종료
 #    wayA/ 에 YOLO 모델이 있으면 탐지도 함께: 사람 → 정지, 노루·멧돼지 → 경적
 python3 ar.py wayA
 
@@ -165,6 +165,38 @@ python3 label.py --zip    # yolo_dataset.zip 생성 → Colab 에서 yolo/train/
 ```
 
 설정과 실험 창에서 바꾼 값은 `aicar/runtime/settings.json` 에 저장되고 git 에 올라가지 않습니다. 실험으로 찾은 좋은 값은 [parameters.md](docs/business-rules/parameters.md) 와 `aicar/settings.py` 기본값에 옮겨 적습니다. 주고받는 형식은 [인터페이스 명세 IF-12](docs/software/interfaces.md#if-12-설정-gui--arpy-후기반영) 참고.
+
+## YOLO 탐지 모델 학습부터 Pi 실행까지
+
+학습 노트북은 Pi 가 아니라 **Google Colab** 에서 돌립니다. Pi 에는 결과 모델(`detect_models.zip`)만 올립니다. 아래 `wayE` 는 `ar.py` 를 실행할 때 넘기는 프로젝트 폴더 이름으로 바꿔 씁니다.
+
+1. **Pi**: `python3 label.py` → `python3 label.py --zip` 으로 `~/aicar/yolo_dataset.zip` 생성
+2. **PC**: zip 가져오기 `scp pi@192.168.137.195:/home/pi/aicar/yolo_dataset.zip C:\AutoTank\`
+3. **Colab**: `yolo/train/train_detect.ipynb` 업로드 → 런타임 유형 **T4 GPU** 로 먼저 바꿈 → 연결된 뒤 파일 창에 zip 업로드 → 모두 실행 (Drive 연결은 결과 백업용이라 허용) → `detect_models.zip` 내려받기
+4. **PC**: 모델과 코드 올리기
+   ```powershell
+   scp C:\AutoTank\detect_models.zip pi@192.168.137.195:/home/pi/aicar/
+   scp C:\AutoTank\aicar\ar.py C:\AutoTank\aicar\yolo_detect.py pi@192.168.137.195:/home/pi/aicar/
+   ```
+5. **Pi**: 풀고, 처음 한 번 라이브러리 설치, 실행
+   ```bash
+   cd ~/aicar && unzip -o detect_models.zip -d wayE
+   ls wayE | grep yolo        # animal_yolo26n_ncnn_model, person_yolo26n_ncnn_model
+   sudo pip3 install ultralytics==8.4.211 ncnn     # 처음 한 번 (ar.py 를 sudo 로 돌리므로 sudo 로 설치)
+   sudo python3 ar.py wayE
+   ```
+6. `Out` 창을 클릭하고 Enter 로 주행 모델을 고르면 터미널에 `[탐지] YOLO 모델을 읽었습니다` 가 나옵니다. 카메라에 대상이 보이면 `Out` 화면에 상자와 이름이 자동으로 그려집니다(사람 노란색, 멧돼지 빨간색, 오른쪽 위 `YOLO xxx mS`). 터미널에는 따로 출력되지 않습니다.
+
+| 증상 | 원인 → 할 일 |
+|------|--------------|
+| `[탐지] 탐지 모델이 없어 켤 수 없습니다` (`O` 키) | 시작할 때 모델을 못 읽음. 터미널 위쪽의 `[탐지]` 줄을 보고 아래 항목 확인 |
+| `... 폴더가 없어 탐지 없이 주행만 합니다` | zip 을 다른 폴더에 풀었음 → `ar.py` 에 넘긴 폴더에 다시 풀기 |
+| `No module named 'ultralytics'` | 5번의 `sudo pip3 install` 실행 |
+| `TypeError: model='.../person_yolo26n_ncnn' is not a supported model format` | Ultralytics 는 NCNN 폴더 이름이 `_ncnn_model` 로 끝나야 읽음. 2026-11-25 이전 zip 이면 폴더 이름을 `..._ncnn_model` 로 `mv` |
+| `Out` 창이 안 뜨거나 Qt 오류 | ultralytics 설치 때 들어온 `opencv-python` 과 충돌 → `sudo pip3 uninstall -y opencv-python` |
+| `ls detect_models.zip` 에서 없다고 나옴 | `~` 가 아니라 `~/aicar` 에서 확인. 그래도 없으면 4번 다시 |
+
+설치할 때 `torch` 를 새로 받으면 멈춥니다. 주행 모델은 PyTorch 2.0.1 기준이라 버전이 바뀌면 `.pt` 를 못 읽을 수 있습니다. 자세한 학습 순서는 [docs/software/YOLO.md](docs/software/YOLO.md).
 
 ## 저장소에 아직 없는 원본 파일
 
@@ -188,7 +220,7 @@ python3 label.py --zip    # yolo_dataset.zip 생성 → Colab 에서 yolo/train/
 | 오른쪽 모터 방향 | 6 | | 좌측 방향지시등 | 26 |
 | CdS 조도센서 | 25 | | 브레이크 램프 | 21 |
 
-VL53L0X 는 I²C, 네오픽셀은 `NEOPIXEL.py` 설정을 따릅니다.
+VL53L0X 는 I²C, 네오픽셀은 GPIO 18(물리 12번, `NEOPIXEL.py`)입니다.
 
 서보모터 추가 배선 (`gi.py`, `ar.py`) (확장보드 글씨 기준): 서보모터 1 → `P17` (물리 11번 핀), 서보모터 2 → `P27` (물리 13번 핀), 빨강 → `+5.0V`, 갈색 → `GND`.
 서보를 P12·P13(좌우 모터 PWM 핀)에 꽂으면 `gi.py` 실행 시 서보가 모터 신호를 받아 오동작하므로 꽂지 않습니다.
@@ -196,7 +228,7 @@ VL53L0X 는 I²C, 네오픽셀은 `NEOPIXEL.py` 설정을 따릅니다.
 ## 확인이 필요한 항목
 
 - [ ] 위 "저장소에 아직 없는 원본 파일" 확보
-- [ ] Raspberry Pi 에 필요한 패키지: OpenCV, NumPy, PyTorch, scikit-learn, RPi.GPIO, gpiozero(`gi.py`, `ar.py` 서보), 네오픽셀·VL53L0X 라이브러리
+- [ ] Raspberry Pi 에 필요한 패키지: OpenCV, NumPy, PyTorch, scikit-learn, RPi.GPIO, gpiozero(`gi.py`, `ar.py` 서보), rpi_ws281x(네오픽셀, sudo 로 실행), VL53L0X 라이브러리
 - [ ] 서보모터 용도 확정 (카메라 방향 조정이면 이미지 수집 중 각도가 바뀌지 않도록 고정 필요)
 - [ ] `gi.py` 종료 시 `sudo chown pi:pi` 를 실행하므로 Pi 사용자 이름이 `pi` 가 아니면 확인 필요
 - [ ] LCD 를 쓰지 않으므로 전체화면 OpenCV 창은 VNC 원격 화면에서 확인
@@ -251,6 +283,10 @@ scp -r pi@192.168.137.195:/home/pi/aicar C:/AutoTank/
 ```
 
 **같은 이름의 파일은 덮어씁니다.** 별도로 수정한 파일은 먼저 백업하세요. 폴더 전송에는 모델·사진 등도 포함되며, 목적지에만 있는 파일은 삭제하지 않습니다.
+
+- `scp` 명령은 **PC PowerShell**(`PS C:\...>`)에서 칩니다. Pi 창(`pi@raspberrypi`)에서 치면 `Could not resolve hostname c:` 가 납니다.
+- `remote setstat ".../__pycache__": Permission denied`: Pi 에서 `sudo python3` 로 실행해 `__pycache__` 가 root 소유가 된 것입니다. Pi 에서 `sudo chown -R pi:pi ~/aicar` 후 다시 올리고, 폴더 통째(`-r`)보다 바뀐 파일만 올립니다.
+- `pi@192.168.137.195` 대신 `pi@raspberrypi.local` 도 됩니다(IP 가 바뀌어도 그대로). 이름을 못 찾으면 IP 를 씁니다.
 
 ### SSH 접속
 

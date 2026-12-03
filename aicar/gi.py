@@ -389,14 +389,14 @@ def motorRun(leftMotor, rightMotor):
     if leftMotor>100: leftMotor = 100        # 왼쪽 모터 전진 최대 PWM 값 (100: 최고속도)
     if leftMotor<-100: leftMotor = -100      # 왼쪽 모터 후진 최대 PWM 값 (100: 최고속도)
 
-    if (leftMotor>=0): GPIO.output(MOTOR_L_DIR,GPIO.HIGH)   # 왼쪽 모터 전진
-    else: GPIO.output(MOTOR_L_DIR,GPIO.LOW)  # 왼쪽 모터 후진
+    if (leftMotor>=0): GPIO.output(MOTOR_L_DIR,GPIO.LOW)    # 왼쪽 모터 전진 (배선 기준 방향 반대로 바꿈)
+    else: GPIO.output(MOTOR_L_DIR,GPIO.HIGH) # 왼쪽 모터 후진
     #----------------------------------------------------------------------------------------
     if rightMotor>100: rightMotor = 100      # 오른쪽 모터 전진 최대 PWM 값 (100: 최고속도)
     if rightMotor<-100: rightMotor = -100    # 오른쪽 모터 후진 최대 PWM 값 (100: 최고속도)
 
-    if  rightMotor >= 0: GPIO.output(MOTOR_R_DIR,GPIO.HIGH)   # 오른쪽 모터 전진
-    else: GPIO.output(MOTOR_R_DIR,GPIO.LOW)  # 오른쪽 모터 후진
+    if  rightMotor >= 0: GPIO.output(MOTOR_R_DIR,GPIO.LOW)    # 오른쪽 모터 전진 (배선 기준 방향 반대로 바꿈)
+    else: GPIO.output(MOTOR_R_DIR,GPIO.HIGH) # 오른쪽 모터 후진
     #----------------------------------------------------------------------------------------
     MOTOR_L.ChangeDutyCycle(abs(leftMotor))  # 왼쪽 모터 PWM 값 지정
     MOTOR_R.ChangeDutyCycle(abs(rightMotor)) # 오른쪽 모터 PWM 값 지정

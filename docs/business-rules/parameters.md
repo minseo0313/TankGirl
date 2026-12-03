@@ -51,12 +51,12 @@
 | `SERVO_MIN` / `SERVO_MAX` | 0 / 180 | 도 | AIM-01 | `aicar/ar.py` `SERVO_MIN`, `SERVO_MAX` | MG90S 180도형 전체 범위 |
 | `SERVO_STEP` | 10 | 도 | AIM-01 | GUI, `aicar/ar.py` `SERVO_STEP` | 한 번 누를 때 이동량 |
 | `SERVO_SWEEP_STEP` | 2 | 도/프레임 | AIM-01 | GUI, `aicar/ar.py` `SERVO_SWEEP_STEP` | 약 1초에 60도 |
-| `SCAN_ON` | 켜짐 | 켜기/끄기 | AIM-01 | GUI, `aicar/ar.py` `scanStep` | 카메라 서보를 위아래·좌우 범위(`AIM_TILT_*`, `AIM_PAN_*`) 끝에서 끝까지 계속 왕복. 사람·동물이 보이면 그 자리에서 멈춤 |
+| `SCAN_ON` | 켜짐 | 켜기/끄기 | AIM-01 | GUI, `aicar/ar.py` `scanStep` | 카메라 서보를 위아래·좌우 범위(`AIM_TILT_*`, `AIM_PAN_*`) 끝에서 끝까지 왕복. 바퀴가 도는 동안만 돌고, 바퀴가 멈추거나 사람·동물이 보이면 그 자리에서 멈춤. 끄면 정면(`SERVO_CENTER`)에 고정 |
 | `SCAN_DEG_PER_SEC` | 1.0 | 도/초 | AIM-01 | GUI | 가장 느린 값. 좌우 0~180°를 한 번 가는 데 3분 |
 | `SERVO_HOLD_SEC` | 1.5 | 초 | AIM-01, AIM-05 | GUI, `aicar/ar.py` `SERVO_HOLD_SEC` | 0.5초에서는 90도 이동이 중간에 멈춤 (2026-10-29 영상) |
 | `SERVO_LEFT` | 1 | 부호 | AIM-01, AIM-02 | GUI, `aicar/ar.py` `SERVO_LEFT` | 각도가 커지면 왼쪽. 반대로 돌면 -1 |
 | `SERVO_UP` | 1 | 부호 | AIM-02 | GUI | 제안. 각도가 커지면 위. 반대로 돌면 -1 |
-| `AIM_TILT_MIN` / `AIM_TILT_MAX` | 60 / 120 | 도 | AIM-03 | GUI | 제안. 차체에 부딪히지 않는 범위를 실차에서 확인 |
+| `AIM_TILT_MIN` / `AIM_TILT_MAX` | 60 / 120 | 도 | AIM-03 | GUI | 제안. 차체에 부딪히지 않는 범위를 실차에서 확인. 서보 1 수동 키(1~4)도 이 범위 안에서만 움직임 |
 | `CAM_HFOV_DEG` | 53.5 | 도 | AIM-02 | GUI | OV5647 기본 렌즈 가로 화각 (실측 필요) |
 | `CAM_VFOV_DEG` | 41.4 | 도 | AIM-02 | GUI | OV5647 기본 렌즈 세로 화각 (실측 필요) |
 | `AIM_DEADBAND_PX` | 40 | 픽셀 | AIM-02, STIM-01 | GUI | 제안. 이 안이면 조준 완료로 보고 움직이지 않음 |
@@ -66,7 +66,7 @@
 | `MANUAL_OVERRIDE_SEC` | 5.0 | 초 | AIM-06 | GUI | 제안 |
 | `AIM_AUTO` | 꺼짐 | 켜기/끄기 | AIM-02 | GUI | 상태 흐름이 생기기 전까지 자동 조준을 켜고 끄는 시험용 스위치. 자율주행이 꺼져 있고 바퀴가 멈췄을 때만 조준 |
 | `AIM_CAMERA_ON_SERVO` | 꺼짐 | 켜기/끄기 | AIM-02 | GUI | 카메라가 서보 위에 있는지 (규칙 11절 결정 필요). 끄면 카메라 고정 계산 |
-| `AIM_PAN_MIN` / `AIM_PAN_MAX` | 0 / 180 | 도 | AIM-02 | GUI | 서보 2 좌우 범위. 처음에는 서보 전체 범위 |
+| `AIM_PAN_MIN` / `AIM_PAN_MAX` | 0 / 180 | 도 | AIM-02 | GUI | 서보 2 좌우 범위. 처음에는 서보 전체 범위. 서보 2 수동 키(Q~R)도 이 범위 안에서만 움직임 |
 
 ## 램프
 
