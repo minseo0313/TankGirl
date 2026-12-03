@@ -43,7 +43,7 @@ Tower Pro MG90S(180도형) 서보모터 2개를 Raspberry Pi 4 에서 키보드�
 | 기능 이름 | 그 핀이 할 수 있는 일 (GPIO12·13 = PWM0·1 하드웨어 펄스용, 17·27 = 일반) | 데이터시트·핀맵 |
 | 확장보드 글씨 | 보드에 인쇄된 이름, GPIO 번호와 같음 (P17 = GPIO17) | 확장보드에 꽂을 때 |
 
-서보 신호는 gpiozero 가 소프트웨어로 만들기 때문에 PWM 전용 핀이 아닌 일반 GPIO(17·27)에서도 됩니다.
+서보 신호는 gpiozero 가 소프트웨어(또는 pigpio, 4절)로 만들기 때문에 PWM 전용 핀이 아닌 일반 GPIO(17·27)에서도 됩니다.
 남는 핀으로 GPIO22(물리 15번)도 쓸 수 있습니다. 바꾸려면 `gi.py`·`ar.py`의 `SERVO1_PIN`, `SERVO2_PIN` 두 줄만 고칩니다.
 
 ### 핀 위치 (Raspberry Pi 4, 40핀 헤더)
@@ -175,6 +175,25 @@ python3 script/mg90s_test.py    # 서보만 테스트, 카메라·화면 없이 
 `mg90s_test.py` 조작: 자동 점검(0→45→90→135→180→90도, 0↔180 왕복) 후 `키>` 에서
 `d` +10도, `a` -10도, `s` 90도, 숫자 = 그 각도, `q` 종료 (입력 후 Enter).
 
+### 서보 떨림 줄이기: pigpio (Pi 터미널, 처음 한 번)
+
+`gi.py`·`ar.py`는 시작할 때 pigpio 데몬(`pigpiod`)이 켜져 있으면 서보 펄스를 pigpio로 만듭니다.
+pigpio는 DMA로 펄스 시간을 맞추므로 gpiozero 소프트웨어 PWM보다 떨림이 적습니다. 핀 번호(17·27·18)는 바꾸지 않습니다.
+
+```
+sudo apt update
+sudo apt install -y pigpio python3-pigpio
+sudo systemctl enable --now pigpiod     # 지금 켜고, 재부팅해도 자동으로 켬
+```
+
+- 시작 로그가 `[서보] pigpio 사용 중` 이면 적용됨. `[서보] 소프트웨어 PWM 사용 중` 이면 pigpiod가 꺼져 있거나 설치되지 않음 (그래도 서보는 이전처럼 동작함)
+- pigpiod 에 `-d`·`-e`(DMA 채널)·`-t`(시간 맞춤 주변장치) 옵션을 주지 않음. 기본값 그대로 둠
+  - 네오픽셀(`NEOPIXEL.py`)은 DMA 10번과 PWM 주변장치를 씀. pigpiod 기본값은 DMA 10번이 아니고(Pi 4 기준 주 7번·보조 6번, 추정) 시간 맞춤은 PCM 이라 겹치지 않음
+  - `-t 0`(PWM 주변장치)이나 `-d 10`·`-e 10` 을 주면 네오픽셀과 충돌함
+  - `-d 6` 은 보조 채널 기본값 6번과 같은 번호라 쓰지 않음
+- 확인: `pgrep -a pigpiod` 출력이 `/usr/bin/pigpiod -l` 처럼 위 옵션 없이 나오면 됨
+- 서보 테스트 스크립트에서도 쓰려면: `sudo GPIOZERO_PIN_FACTORY=pigpio python3 script/mg90s_test.py`
+
 ## 5. 문제 해결
 
 | 증상 | 원인 · 확인 |
@@ -184,6 +203,7 @@ python3 script/mg90s_test.py    # 서보만 테스트, 카메라·화면 없이 
 | 키를 눌러도 반응 없음 | `Out` 창 클릭 안 함, 카메라 미연결(화면 창이 안 뜸) |
 | 터미널엔 각도가 나오는데 서보가 안 움직임 | 배선(신호 11·13번 핀, 5V, GND), `gi.py`가 뒤에서 실행 중인지 (`ps aux \| grep gi`) |
 | 약 90도만 움직임 | `SERVO_MIN_PULSE` / `SERVO_MAX_PULSE` 확인 |
+| 전원은 충분한데 멈춰 있을 때·움직일 때 잘게 떨림 | 소프트웨어 PWM 사용 중 → 4절 pigpio 설치 |
 | 떨림 · Pi 재부팅 · `[전원 경고]` · 빨간 LED 깜빡임 | 전원 부족 → 5V 3A 어댑터, 또는 서보 외부 5V 전원(GND 공통) |
 | 끝(0도·180도)에서 "끼익"·덜덜 떨며 계속 더 가려고 버팀 | 펄스 폭이 서보의 기계적 한계보다 바깥쪽 → `SERVO_MIN_PULSE`/`SERVO_MAX_PULSE` 를 안쪽으로. 급하면 프로그램 종료(ESC) |
 | 정지 키 후에도 계속 빙글빙글 돎 | 360도 회전형 서보 → 제어 방식이 달라 코드 수정 필요 |

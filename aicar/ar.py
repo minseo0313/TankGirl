@@ -96,10 +96,21 @@ from picamera2 import Picamera2       # CSI 카메라 라이브러리
 import traceback                      # 오류 발생 위치 확인 라이브러리
 import warnings                       # 라이브러리 경고 메시지 제어
 import threading                      # 서보모터를 정해진 시간만 돌리고 멈추는 타이머
+import contextlib, io                 # pigpio 연결 실패 안내문 숨기기
 from gpiozero import AngularServo, Device
 from script.power_check import checkPower  # Raspberry Pi 전압 부족 경고 (aicar/script/)
 # gpiozero 의 소프트웨어 PWM 경고는 아래 서보모터 초기화에서 한국어 안내로 대신 출력합니다.
 warnings.filterwarnings('ignore', message='To reduce servo jitter')
+# pigpiod 가 켜져 있으면 서보 펄스를 pigpio(DMA 하드웨어 타이밍)로 만들어 떨림을 줄입니다. 없으면 소프트웨어 PWM.
+try:
+    from gpiozero.pins.pigpio import PiGPIOFactory
+    with contextlib.redirect_stdout(io.StringIO()):   # pigpiod 가 꺼져 있을 때 나오는 영어 안내문 대신 아래 한국어 안내
+        Device.pin_factory = PiGPIOFactory()
+    SERVO_PWM_MSG = '[서보] pigpio 사용 중: 펄스를 하드웨어 타이밍으로 만들어 떨림이 적습니다.'
+except Exception as e:
+    SERVO_PWM_MSG = ('[서보] 소프트웨어 PWM 사용 중: 서보가 조금 떨릴 수 있습니다 (%s: %s).\n'
+                     '       개선: sudo apt install -y pigpio python3-pigpio && sudo systemctl enable --now pigpiod'
+                     % (type(e).__name__, e))
 import torch                          # Pytorch
 import torch.nn as nn                 # Torch CNN
 # Traffic Signal Parameter ------------------------------------------------------------------
@@ -234,7 +245,7 @@ servo2 = servoInit(SERVO2_PIN, SERVO2_NAME)
 servoAngle = {SERVO1_NAME: SERVO_CENTER, SERVO2_NAME: SERVO_CENTER}  # 마지막으로 보낸 각도. 신호를 끊어도 기억합니다.
 servoTimer = {SERVO1_NAME: None, SERVO2_NAME: None}    # 이동 후 신호를 끊을 타이머
 servoSweep = {SERVO1_NAME: 0, SERVO2_NAME: 0}          # "계속" 방향 (+1 왼쪽 / -1 오른쪽, 0 = 안 함)
-print('[서보] 소프트웨어 PWM 사용 중: 서보가 조금 떨릴 수 있습니다 (pigpio 사용 시 개선).')
+print(SERVO_PWM_MSG)
 checkPower('시작')
 POWER_CHECK_PERIOD = 1.0  # 주행 중 전원 상태 확인 간격 (초)
 #--------------------------------------------------------------------------------------------
@@ -254,6 +265,7 @@ AUTO_SCENARIO = 'S-A'                 # 설정 AUTO_SCENARIO 가 없는 번호�
 DIST_LOG_SEC = 1.0                    # 거리 센서가 켜져 있으면 이 간격으로 [거리] 값을 기록
 AUTO_CONFIRM_SEC = 0.5                # 동물이 이만큼 계속 보여야 자동 대응 (한두 프레임 오탐으로 울리지 않게, DET-03)
 ANIMAL_HORN_SEC = 0.5                 # 동물이 새로 보이면 부저를 이만큼 한 번 "빵"
+SCAN_MIN_DEG = 0.5                    # 서보 계속 돌리기: 이만큼 쌓이면 보냄 (pigpio 펄스 단위 5us ≈ 0.5도)
 SCAN_MAX_DT = 0.2                     # 서보 계속 돌리기: 한 프레임이 오래 걸려도 이 시간만큼만 움직임 (한 번에 튀지 않게)
 scanPos = {}                          # 서보 계속 돌리기: 이름 → 지금 각도 (소수, 프레임 사이 조금씩 쌓임)
 scanDir = {}                          # 서보 계속 돌리기: 이름 → +1 / -1
@@ -288,13 +300,14 @@ def scanStep(dt):
         if pos >= hi: pos, scanDir[name] = hi, -1
         elif pos <= lo: pos, scanDir[name] = lo, 1
         scanPos[name] = pos
-        if int(round(pos)) != servoAngle[name]:
-            servoMoveTo(servo, name, int(round(pos)), '', release=False)
+        if abs(pos - servoAngle[name]) >= SCAN_MIN_DEG:   # 정수로 반올림하면 1도/초에서 1초마다 1도씩 끊겨 움직임
+            servoMoveTo(servo, name, round(pos, 1), '', release=False)
 
 def scanPause():
     '''멈춘 자리에서 SERVO_HOLD_SEC 뒤 힘을 풉니다 (신호를 계속 주면 떨림). 다시 돌 때는 그 자리에서 이어 감.'''
     for servo, name in ((servo1, SERVO1_NAME), (servo2, SERVO2_NAME)):
         if servo is not None and scanPos.pop(name, None) is not None:
+            servoAngle[name] = int(round(servoAngle[name]))   # 멈추면 키보드·화면 표시용 정수 각도로
             servoMoveTo(servo, name, servoAngle[name], '')
 
 aimer = aim.Aimer(lambda: (servoAngle[SERVO1_NAME], servoAngle[SERVO2_NAME]), aimMove, aimHold)
@@ -579,10 +592,13 @@ def servoSet(servo, name, angle, label):
     return True
 
 def servoCancelTimer(name):
-    '''진행 중인 "신호 끊기" 타이머를 취소합니다.'''
-    if servoTimer[name] is not None:
-        servoTimer[name].cancel()
-        servoTimer[name] = None
+    '''진행 중인 "신호 끊기" 타이머를 취소합니다.
+    이미 실행을 시작한 타이머는 cancel() 로 멈추지 않으므로 끝날 때까지 기다립니다.
+    기다리지 않으면 그 타이머가 방금 보낸 새 각도 뒤에 신호를 끊어 버립니다.'''
+    timer, servoTimer[name] = servoTimer[name], None
+    if timer is not None:
+        timer.cancel()
+        timer.join()
 
 def servoMoveTo(servo, name, angle, label, release=True):
     '''angle 로 이동합니다. release 이면 SERVO_HOLD_SEC 뒤 신호를 끊어 그 자리에서 힘을 풉니다.'''
@@ -661,6 +677,7 @@ def cleanup():
              ('전조등 끄기',       lambda: nx.lamp(0,0,0)),
              ('왼쪽 모터 정지',    MOTOR_L.stop),
              ('오른쪽 모터 정지',  MOTOR_R.stop),
+             ('서보 타이머 취소',  lambda: [servoCancelTimer(n) for n in servoTimer]),
              ('서보모터 1 해제',   lambda: servo1 and servo1.close()),
              ('서보모터 2 해제',   lambda: servo2 and servo2.close()),
              ('자극 끄기',         stimulus.close),
