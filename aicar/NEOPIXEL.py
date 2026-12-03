@@ -11,8 +11,14 @@ LED_BRIGHTNESS = 255  # 전체 밝기 (0~255)
 strip = PixelStrip(LED_COUNT, LED_PIN, LED_FREQ_HZ, LED_DMA, False, LED_BRIGHTNESS)
 strip.begin()
 
+_lastColor = None     # 마지막으로 보낸 색. 메인 루프가 매 프레임 부르므로 바뀔 때만 strip.show()
+
 def lamp(r, g, b):
     '''모든 네오픽셀을 (r, g, b) 색으로 켭니다. (0, 0, 0) 이면 끕니다.'''
+    global _lastColor
+    if _lastColor == (r, g, b):
+        return
+    _lastColor = (r, g, b)
     for i in range(LED_COUNT):
         strip.setPixelColor(i, Color(r, g, b))
     strip.show()
