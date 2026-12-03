@@ -37,16 +37,10 @@ def detectState(now, lastPerson, lastAnimal, hold=DETECT_HOLD_SEC):
 
 class Detector:
     def __init__(self, modelDir):
-        from ultralytics import YOLO       # 무거운 라이브러리라 탐지 모델이 있을 때만 불러옵니다
-        self.person = YOLO(os.path.join(modelDir, PERSON_DIR), task='detect') if PERSON_ON else None
-        self.animal = YOLO(os.path.join(modelDir, ANIMAL_DIR), task='detect')
-        self.personIds = [k for k, v in self.person.names.items() if v == 'person'] if PERSON_ON else []
-        self.animalIds = [k for k, v in self.animal.names.items() if v in ANIMAL_NAMES]
-        if (PERSON_ON and not self.personIds) or not self.animalIds:
-            raise ValueError('모델 클래스가 예상과 다릅니다. person=%s animal=%s'
-                             % (self.person and self.person.names, self.animal.names))
-        if not PERSON_ON:
-            print('[탐지] 사람 모델 꺼짐 (yolo_detect.py PERSON_ON) → 멧돼지만 탐지, 사람을 봐도 서지 않습니다')
+        '''모델은 탐지 스레드가 불러옵니다 (ultralytics 를 불러오는 데 몇 초 걸려 주행 화면이 늦게 뜨므로).
+        불러오는 동안 loading 이 True 이고 탐지 결과는 없습니다. 실패하면 error 에 원인이 남습니다.'''
+        self.modelDir = modelDir
+        self.loading = True                # 모델을 불러오는 중: 사람을 확인할 수 없음
         self.lock = threading.Lock()
         self.ready = threading.Event()     # 새 화면이 오면 깨움. 탐지가 꺼져 화면이 안 오면 스레드는 잠든 채 CPU 를 안 씀
         self.conf = DETECT_CONF            # ar.py 가 설정(settings.py)이 바뀌면 다시 넣습니다
@@ -77,8 +71,24 @@ class Detector:
         return [(int(x1), int(y1), int(x2), int(y2), str(model.names[int(c)]), float(p))
                 for (x1, y1, x2, y2), c, p in zip(r.boxes.xyxy.tolist(), r.boxes.cls.tolist(), r.boxes.conf.tolist())]
 
+    def _load(self):
+        t0 = time.time()
+        from ultralytics import YOLO       # 무거운 라이브러리라 탐지 모델이 있을 때만 불러옵니다
+        self.person = YOLO(os.path.join(self.modelDir, PERSON_DIR), task='detect') if PERSON_ON else None
+        self.animal = YOLO(os.path.join(self.modelDir, ANIMAL_DIR), task='detect')
+        self.personIds = [k for k, v in self.person.names.items() if v == 'person'] if PERSON_ON else []
+        self.animalIds = [k for k, v in self.animal.names.items() if v in ANIMAL_NAMES]
+        if (PERSON_ON and not self.personIds) or not self.animalIds:
+            raise ValueError('모델 클래스가 예상과 다릅니다. person=%s animal=%s'
+                             % (self.person and self.person.names, self.animal.names))
+        if not PERSON_ON:
+            print('[탐지] 사람 모델 꺼짐 (yolo_detect.py PERSON_ON) → 멧돼지만 탐지, 사람을 봐도 서지 않습니다')
+        print('[탐지] YOLO 모델을 읽었습니다 (%.1f초): %s' % (time.time() - t0, self.modelDir))
+        self.loading = False
+
     def _run(self):
         try:
+            self._load()
             while True:
                 self.ready.wait()
                 with self.lock:
@@ -99,6 +109,8 @@ class Detector:
             self.error = e
             print('[탐지 오류] 탐지를 멈춥니다 → 사람 정지·동물 경적이 동작하지 않습니다.')
             print('  원인: %s: %s' % (type(e).__name__, e))
+            if self.loading:
+                print('  확인: pip install ultralytics ncnn, 모델 폴더에 model.ncnn.param·bin 이 있는지')
 
 if __name__ == '__main__':
     assert detectState(10.0, 9.5, 0.0) == (True, False)    # 0.5초 전 사람 → 아직 있음

@@ -72,6 +72,8 @@ WHITE   = 255,255,255                 # White
 BLACK   =   0,  0,  0                 # Black
 GRAY    = 128,128,128                 # Gray
 #--------------------------------------------------------------------------------------------
+import time                           # 시간(시계) 정보 라이브러리
+START_TIME = time.time()              # 시작 지연 측정: 이 시각부터 첫 화면까지 몇 초인지 [시작] 으로 출력
 import VL53L0X                        # ToF Ranger Library
 import ts                             # Traffic Signal Library
 import NEOPIXEL as nx                 # Adafruit Neopixel Library
@@ -86,7 +88,6 @@ import scenario as scn                # 시나리오 시험: 시퀀스를 이어
 #--------------------------------------------------------------------------------------------
 import os                             # File 읽기(Read) 쓰기(Write)와 관련된 라이브러리
 import sys                            # 커맨드 라인 처리를 위한 라이브러리
-import time                           # 시간(시계) 정보 라이브러리
 import glob                           # 검사조건을 통과한 화일 이름 리스트 생성 라이브러리
 import pickle                         # 파이썬 객채 저장과 읽기 라이브러리
 import cv2 as cv                      # OpenCV 그래픽 라이브러리 version 4.5.1
@@ -248,6 +249,29 @@ servoSweep = {SERVO1_NAME: 0, SERVO2_NAME: 0}          # "계속" 방향 (+1 왼
 print(SERVO_PWM_MSG)
 checkPower('시작')
 POWER_CHECK_PERIOD = 1.0  # 주행 중 전원 상태 확인 간격 (초)
+
+class Lap:
+    '''메인 루프 단계별 소요 시간(ms)을 모아 PERIOD 초마다 프레임 평균을 한 줄 출력합니다 (느린 단계 찾기).'''
+    PERIOD = 5.0
+    def __init__(self):
+        self.sum, self.frames, self.since, self.t = {}, 0, time.time(), time.perf_counter()
+    def start(self):
+        self.t = time.perf_counter()
+    def mark(self, name):
+        '''지난 mark(또는 start) 뒤로 걸린 시간을 name 단계에 더합니다.'''
+        now = time.perf_counter()
+        self.sum[name] = self.sum.get(name, 0.0) + now - self.t
+        self.t = now
+    def end(self):
+        self.frames += 1
+        if time.time() - self.since < self.PERIOD:
+            return
+        total = sum(self.sum.values())
+        print('[시간] 프레임 평균 %.1fms (%.1f fps): ' % (total * 1000 / self.frames, self.frames / (time.time() - self.since))
+              + ', '.join('%s %.1f' % (k, v * 1000 / self.frames) for k, v in self.sum.items()))
+        self.sum, self.frames, self.since = {}, 0, time.time()
+
+lap = Lap()
 #--------------------------------------------------------------------------------------------
 # 설정, 조준, 자극, 기록 (settings_gui.py 로 실행 중에 바꾸고 시험합니다) -------------------------
 SETTINGS = cfg.load()                 # 값은 applySettings() 로 아래 상수와 탐지 모듈에 들어갑니다
@@ -476,7 +500,7 @@ class CameraReader:
             try:
                 if self.camera is None:
                     self.camera = self._open()
-                    print('[카메라] 연결됨')
+                    print('[카메라] 연결됨 (시작 후 %.1f초)' % (time.time() - START_TIME))
                 f = self.camera.capture_array("main")
                 if f is None or f.shape != (480, 640, 3):
                     raise RuntimeError('640x480 컬러 영상이 아님: %s' % (None if f is None else f.shape,))
@@ -743,6 +767,8 @@ def main():
     signRedDelay = 0             # 적색 신호가 감지 됬을 때 0 보다 큰 수로 설정, 0 이면 주행 
     angle = 0                    # 조향 각도
     timeCycle = 0                # 실행 주기 시간 (카메라 frame) 
+    firstFrameShown = False      # 첫 카메라 화면을 띄웠는지 ([시작] 지연 출력용)
+    print('[시작] 주행 루프 시작 %.1f초' % (time.time() - START_TIME))
     horn = 0                     # 경적 유지 시간
     blinkCount = 0               # 깜빡이 카운트
     powerTime = time.time()      # 마지막 전원 상태 확인 시각
@@ -759,6 +785,7 @@ def main():
     #----------------------------------------------------------------------------------------
     while True:
         startCycle = time.time()                       # 프레임 시작 시각
+        lap.start()
         if startCycle - powerTime >= POWER_CHECK_PERIOD:
             powerTime = startCycle
             checkPower('주행 중')                       # 상태가 바뀔 때만 출력
@@ -784,6 +811,7 @@ def main():
             if horn: horn -= 1                         # 경적 유지 시간 감소
         else: 
             GPIO.output(BUZZER,GPIO.LOW)               # 경적 끄기
+        lap.mark('입력·램프')
         # 카메라로 부터 1 프레임 영상 가져오기 ---------------------------------------------------
         frame = camera.latest()                        # 카메라 스레드의 최신 영상 (없으면 None, 기다리지 않음)
         cameraOk = frame is not None
@@ -808,7 +836,7 @@ def main():
         image = cv.resize(image,(200,66))              # NVIDEA Image 포맷 (X:200, Y:66)
         imageYUV = cv.cvtColor(image, cv.COLOR_BGR2YUV)# RGB 색상을 YUV 색상으로 변환
         imageYUVG = cv.GaussianBlur(imageYUV, (3,3), 0) # Gauss 노이즈 제거
-        procImg = imageYUVG/255            # 0-255 범위(정수)를 0.000-0.999 범위(유리수)로 변환
+        lap.mark('카메라·전처리')
         # 신호등 인식 -------------------------------------------------------------------------
         # 적색 신호등이 인식되면 signRedDelay 에 non zero(RESTART_NUM) 를 저장한다.
         # signRedDelay 이 0 이 아니면 차량은 정지하고 0 이 되면 주행 시작한다.
@@ -840,6 +868,7 @@ def main():
             signRedDelay -= 1                          # 녹색 신호등이 없어도 주행 시작
         if signRedDelay > 0:                           # 적색 신호등 소등 이후 카운트 표시
             cv.putText(viewWin,f'{signRedDelay:2d}',(750,110),cv.FONT_HERSHEY_PLAIN,1,YELLOW)
+        lap.mark('신호등')
         # 방향 지시등 -------------------------------------------------------------------------
         blinkCount += 1
         blinkCount %= 10                               # 10 frame 주기
@@ -882,6 +911,7 @@ def main():
                         BLINK_LEFT = True; BLINK_RIGHT = True
             else: 
                 GPIO.output(LAMP_BRAKE,GPIO.LOW)         # 브레이크 적색 램프 끄기
+        lap.mark('방향등·거리')
         # 동물·사람 탐지 (YOLO) ---------------------------------------------------------------
         # 사람이 보이면 정지하고 자극(경적)을 내지 않습니다. 사람 없이 노루·멧돼지만 보이면 경적.
         personSeen = False
@@ -896,6 +926,8 @@ def main():
                     cv.putText(viewWin, f'{name} {conf:.2f}', (x1+80, max(y1-5, 12)), cv.FONT_HERSHEY_PLAIN, 1, color)
                 if detector.error:
                     cv.putText(viewWin, 'YOLO ERROR', (560,20), cv.FONT_HERSHEY_COMPLEX_SMALL, 1, RED)
+                elif detector.loading:
+                    cv.putText(viewWin, 'YOLO LOADING', (560,20), cv.FONT_HERSHEY_COMPLEX_SMALL, 1, YELLOW)
                 else:
                     cv.putText(viewWin, f'YOLO {inferMs:4d} mS', (560,20), cv.FONT_HERSHEY_COMPLEX_SMALL, 1, WHITE)
                 if personSeen:
@@ -911,7 +943,7 @@ def main():
             print('[탐지] 동물 사라짐 → 원래대로')
         # 사람이 보이면 자극 끄고 서보 멈춤 (SAFE-06 일부). 멈춰 있을 때만 동물 쪽 자동 조준 (AIM-02) ----
         # 탐지가 꺼졌거나 오류로 멈추면 사람을 확인할 수 없으므로 자극을 끔 (SAFE-08 일부)
-        detectOk = DETECT_ON and detector is not None and detector.error is None
+        detectOk = DETECT_ON and detector is not None and detector.error is None and not detector.loading
         # 시나리오 시험 중에는 끄지 않음: 탐지 없이 순서대로 실행하는 시험이므로 (사람이 보이면 아래에서 멈춤)
         if not detectOk and not SETTINGS['ALLOW_WITHOUT_DETECT'] and (scenarioRun is None or scenarioRun.done):
             stimulus.stop()
@@ -978,8 +1010,10 @@ def main():
                 viewWin[407:407+66,300:300+200] = image
             if (lightMode == 'AUTO' and CDS == 'NIGHT') or lightCar == 'ON':  
                 cv.rectangle(viewWin,(300-2,407-2),(300+200+2,407+66+2),WHITE,3)  # Lamp On
+        lap.mark('탐지·조준·시나리오')
         # 자율 주행 모드 조향 각도 검출 ---------------------------------------------------------
         if MODEL_FILE and autoRun:    # 학습 파일이 존재하고 자율주행 모드일 때 실행
+            procImg = imageYUVG.astype(np.float32) / 255   # 0-255 정수 → 0.0-1.0 (torch 가 쓰는 float32 로 바로 만들어 복사 1번 줄임)
             X = np.asarray([procImg])
             X = torch.Tensor(X).permute(0, 3, 1, 2)
             angle = 0
@@ -990,6 +1024,7 @@ def main():
                 cv.putText(viewWin, f'{angle:3d}', (260,380),cv.FONT_HERSHEY_COMPLEX_SMALL,6,WHITE)
             mL = RUN_SPEED + angle     # 왼쪽 모터 속도 값(PWM)
             mR = RUN_SPEED - angle     # 오른쪽 모터 속도 값(PWM) 
+        lap.mark('자율주행 추론')
         # 왼쪽 모터와 오른쪽 모터의 속도 크가 값(PWM)을 바 그래프로 표시 -----------------------------
         if autoRun: 
             PWM_COLOR = RED            # 자율 주행에서 그래프 색상
@@ -1049,6 +1084,7 @@ def main():
                 BLINK_LEFT = False; BLINK_RIGHT = False
         # 윈도우 디스프레이 --------------------------------------------------------------------
         cv.imshow('Out', cv.resize(viewWin, (DISPLAY_X, DISPLAY_Y)))
+        lap.mark('그래프·모터·화면')
         # 수동 조작 모드, 파라메터 설정 ---------------------------------------------------------
         keyBoard = cv.waitKey(1)                              # 1 mSec 시간 지연하고 키값 읽기 
         # print(hex(keyBoard), keyBoard)
@@ -1157,6 +1193,11 @@ def main():
                 control.writeStatus(STATUS)
             except OSError as e:
                 print('[상태 오류] runtime/status.json 을 쓰지 못했습니다: %s' % e)
+        lap.mark('키·서보·상태')
+        lap.end()
+        if not firstFrameShown and cameraOk:
+            firstFrameShown = True
+            print('[시작] 첫 카메라 화면까지 %.1f초' % (time.time() - START_TIME))
         endCycle = time.time()                                # 프레임 종료 시각
         timeCycle = int((endCycle - startCycle)*1000)         # 프레임 소요 시간
     #----------------------------------------------------------------------------------------
@@ -1176,6 +1217,12 @@ if __name__ == '__main__':
         imageDir = sys.argv[1]        # Track Image 저장 디렉토리
     
     print('imageDir', imageDir)
+    print('[시작] 라이브러리 불러오기 %.1f초' % (time.time() - START_TIME))
+    # YOLO 를 쓸지 먼저 물음: n 이면 ultralytics·모델을 아예 불러오지 않아 시작이 빠르고 CPU 를 덜 씀.
+    # 터미널 없이 실행하면(자동 시작 등) 묻지 않고 불러옴.
+    useYolo = True
+    if sys.stdin.isatty():
+        useYolo = input('YOLO 동물·사람 탐지를 쓸까요? [Y/n] ').strip().lower() != 'n'
 
     ################################################################
     # 사용자 이름
@@ -1256,10 +1303,12 @@ if __name__ == '__main__':
     # YOLO 탐지 모델 (train_all.ipynb 가 만든 zip 을 풀면 <프로젝트>/ 안에 놓임) ----------------
     detector = None
     yoloDir = os.path.join(current_directory, imageDir)
-    if yd.hasModels(yoloDir):
+    if not useYolo:
+        print('[탐지] 시작할 때 n 을 골라 YOLO 를 불러오지 않습니다 → 탐지 없이 주행만 합니다.')
+    elif yd.hasModels(yoloDir):
         try:
-            detector = yd.Detector(yoloDir)
-            print('[탐지] YOLO 모델을 읽었습니다:', yoloDir)
+            detector = yd.Detector(yoloDir)     # 모델은 탐지 스레드가 불러옴 → 주행 화면을 먼저 띄움
+            print('[탐지] YOLO 모델을 탐지 스레드에서 불러오는 중 (화면이 먼저 뜨고, 준비되면 탐지 시작)')
         except (ImportError, OSError, ValueError, RuntimeError) as e:
             print('[탐지 오류] YOLO 모델을 읽지 못했습니다 → 탐지 없이 주행만 합니다.')
             print('  원인: %s: %s' % (type(e).__name__, e))
