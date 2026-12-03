@@ -172,7 +172,7 @@ Pi 본체 전압만 봅니다. 서보 전원선이 빠진 것은 알 수 없습�
 | 부저, 후진 사운드, 방향지시등, 브레이크 램프, CdS | GPIO 23, 24, 20, 26, 21, 25 | [README GPIO 표](../../README.md#원본-코드-gpio-배선-bcm-번호) |
 | 서보 1 (위아래), 서보 2 (좌우) | GPIO 17, 27, 5V, GND `[후기반영]` | [Servo_moter.md](../hardware/Servo_moter.md) |
 | VL53L0X 거리센서 | I²C | 원본 `VL53L0X.py` (저장소에 아직 없음) |
-| 네오픽셀 전조등 | `NEOPIXEL.py` 설정 | 원본 `NEOPIXEL.py` (저장소에 아직 없음) |
+| 네오픽셀 전조등 | GPIO 18 (물리 12번), 8개 | `aicar/NEOPIXEL.py` (rpi_ws281x) |
 | 카메라 | CSI | [IR_camera.md](../hardware/IR_camera.md), IF-01 |
 
 규칙: 서보를 GPIO 12, 13에 꽂지 않습니다. 모터 PWM 신호를 받아 오동작합니다.

@@ -15,7 +15,7 @@ import threading
 from pathlib import Path
 
 KINDS = ('sound_a', 'sound_b', 'sound_led', 'led')
-# 다른 장치가 쓰는 핀 (README GPIO 표, 서보 17·27, I²C 2·3). 18·10 은 NEOPIXEL.py 설정을 확인하기 전이라 막아 둠
+# 다른 장치가 쓰는 핀 (README GPIO 표, 서보 17·27, I²C 2·3). 네오픽셀 18(NEOPIXEL.py), 10 은 SPI
 RESERVED_PINS = {2, 3, 5, 6, 10, 12, 13, 17, 18, 20, 21, 23, 24, 25, 26, 27}
 
 def makeLed(pin):
