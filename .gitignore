@@ -24,3 +24,9 @@ Thumbs.db
 # YOLO 모델 파일과 벤치마크 결과 (모델 받는 곳은 yolo/models/README.md)
 yolo/models/*/
 yolo/benchmark/results/
+
+# 데이터셋
+vision/datasets/
+
+# Training outputs
+vision/runs/
