@@ -16,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent   # tankgirl/ (이 파일은 tankgirl/lib/)
 RUNTIME_DIR = BASE_DIR / 'runtime'
 SETTINGS_FILE = RUNTIME_DIR / 'settings.json'
 RELOAD_CHECK_SEC = 0.5          # 설정 파일이 바뀌었는지 확인하는 간격

@@ -2,7 +2,7 @@
 #
 # <yolo_detect.py>  YOLO 동물·사람 탐지 (tankgirl.py 에서 사용)
 #
-# 사람 모델(person_yolo26n_ncnn_model)과 노루·멧돼지 모델(animal_yolo26n_ncnn_model)을 별도 스레드에서 돌립니다.
+# 사람 모델(person_yolo26n_ncnn_model)과 동물 모델(animal_yolo26n_ncnn_model, 4클래스: person·water_deer·wild_boar·pheasant)을 별도 스레드에서 돌립니다.
 # 주행 루프는 submit() 으로 최신 화면만 넘기고 기다리지 않으므로 조향이 늦어지지 않습니다.
 # 탐지가 주행보다 느리면 그 사이 화면은 건너뜁니다.
 #
@@ -50,7 +50,7 @@ class Detector:
         self.frame = None                  # 다음에 탐지할 화면 (주행 루프가 계속 덮어씀)
         self.boxes = []                    # [(x1, y1, x2, y2, 이름, 신뢰도), ...] 카메라 640x480 좌표
         self.lastPerson = 0.0              # 마지막으로 사람을 본 시각
-        self.lastAnimal = 0.0              # 마지막으로 노루·멧돼지를 본 시각
+        self.lastAnimal = 0.0              # 마지막으로 고라니·멧돼지를 본 시각
         self.inferMs = 0                   # 마지막 탐지 1회 소요 시간
         self.error = None                  # 탐지 스레드가 멈춘 원인
         threading.Thread(target=self._run, daemon=True).start()

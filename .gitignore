@@ -21,12 +21,15 @@ aicar/*/
 Thumbs.db
 .vscode/
 .idea/
-# YOLO 모델 파일과 벤치마크 결과 (모델 받는 곳은 yolo/models/README.md)
-yolo/models/*/
-yolo/benchmark/results/
+# YOLO 벤치마크 결과
+tankgirl/models/detection/benchmark/results/
 
 # tankgirl 모델 파일 (탐지: detect_models.zip 을 tankgirl/models/detection/ 에 풀어 씀)
 tankgirl/models/detection/*_ncnn_model/
 tankgirl/models/detection/datasets/
 tankgirl/models/detection/runs/
 tankgirl/runtime/
+tankgirl/events/
+
+# tankgirl 수집 데이터 (gtank.py 사진, label.py 라벨·zip): 용량이 커서 git 에 넣지 않음
+tankgirl/data/

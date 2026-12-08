@@ -19,6 +19,8 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from tkinter import font as tkfont
 
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))   # 공용 모듈은 tankgirl/lib/
 import control
 import scenario as scn
 import settings

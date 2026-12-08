@@ -66,7 +66,7 @@ SEQUENCES = {
 
 # 시나리오: 번호 → (제목, 대상, [시퀀스 순서]) ---------------------------------------------------
 # 대상: name 표시 이름, species 기록 종류, x, y 화면 위치 (카메라 640x480, '대상 쪽으로 조준' 에서 씀), zone 구역
-DEER = {'name': '노루', 'species': 'roe_deer', 'x': 480, 'y': 120, 'zone': 2}
+DEER = {'name': '고라니', 'species': 'water_deer', 'x': 480, 'y': 120, 'zone': 2}
 BOAR = {'name': '멧돼지', 'species': 'wild_boar', 'x': 320, 'y': 240, 'zone': None}   # 구역은 아직 안 정함 (S-09)
 SCENARIOS = {
     'S-02': ('서보로 찾고 빵 소리 + LED', DEER, ['scan', 'found', 'scare', 'return']),
@@ -217,7 +217,7 @@ if __name__ == '__main__':
         assert got['scare'] == ('빵 소리와 LED', [('삑 {name}', ('stim', 'sound_b'), 2.0)]) and got['scan'] == SEQUENCES['scan']
         p = Player('S-02', 0.0, got)
         acts = [a for t in range(0, 600) for a in p.step(t * 0.1)]
-        assert ('stim', 'sound_b') in acts and '          - 삑 노루' in p.history        # 편집한 단계로 실행
+        assert ('stim', 'sound_b') in acts and '          - 삑 고라니' in p.history        # 편집한 단계로 실행
         assert checkStep(('위로', ['servo_to', '100', 60.0], 1)) == ('위로', ('servo_to', 100, 60), 1.0)
         assert checkStep(('더', ('servo_by', -20, 15), 0))[1] == ('servo_by', -20, 15)
         assert checkStep(('쓸기', ('sweep', 120, 240), 2))[1] == ('sweep', 120, 240)
@@ -264,10 +264,10 @@ if __name__ == '__main__':
     assert st['next'] == '오른쪽으로 천천히 돌리기' and st['nextIn'] == 0.3      # 다음 단계까지 남은 시간
     p.step(0.5); p.step(2.6)
     st = p.status()
-    assert st['seq'] == 1 and st['sequence'] == '2/4 카메라에 잡힌다' and st['step'] == '카메라에 노루가 잡힘, 서보 멈춤'
+    assert st['seq'] == 1 and st['sequence'] == '2/4 카메라에 잡힌다' and st['step'] == '카메라에 고라니가 잡힘, 서보 멈춤'
     assert p.stop(4.5, '[Space]') == [('stim_stop',), ('horn', 'off'), ('lamp', 'off'), ('hold',)]   # 멈추면 모두 끔
     assert p.step(99) == [] and p.stop(5, 'x') == []
-    assert outline('S-02')[1] == ('카메라에 잡힌다', ['카메라에 노루가 잡힘, 서보 멈춤'])
+    assert outline('S-02')[1] == ('카메라에 잡힌다', ['카메라에 고라니가 잡힘, 서보 멈춤'])
     try:
         Player('S-11', 0)
         raise AssertionError('없는 시나리오')

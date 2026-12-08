@@ -116,7 +116,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as t:
         log = EventLog(t)
         now = time.mktime((2026, 11, 23, 14, 5, 12, 0, 0, -1))
-        log.write({'species': 'roe_deer', 'result': 'left'}, now=now)
+        log.write({'species': 'water_deer', 'result': 'left'}, now=now)
         log.write({'species': 'wild_boar', 'result': 'stayed'}, now=now + 1)
         srv = start(log, 0, lambda: {'state': '정지'}, host='127.0.0.1')
         base = 'http://127.0.0.1:%d' % srv.server_address[1]

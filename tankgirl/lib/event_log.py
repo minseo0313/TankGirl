@@ -124,8 +124,8 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as t:
         log = EventLog(t)
         now = time.mktime((2026, 11, 23, 14, 5, 12, 0, 0, -1))
-        assert log.write({'species': 'roe_deer', 'result': 'nope'}, now=now) is None    # 틀린 판정
-        a = log.write({'species': 'roe_deer', 'result': 'left', 'zone': 2}, now=now)
+        assert log.write({'species': 'water_deer', 'result': 'nope'}, now=now) is None    # 틀린 판정
+        a = log.write({'species': 'water_deer', 'result': 'left', 'zone': 2}, now=now)
         b = log.write({'species': 'person', 'result': 'person_stop'}, now=now + 60)
         assert a['id'] == '20261123-0001' and b['id'] == '20261123-0002' and a['time'] == '2026-11-23T14:05:12'
         items, total = log.listEvents('20261123', page=1, limit=1)

@@ -11,6 +11,7 @@
 # X, [Esc]: 주행을 종료하고 시스템(Command Window)으로 복귀합니다.
 # C: 화면의 보여지는 정보를 최소화 하거나 최대로 보여 줍니다.
 # D: ToF 거리감지 센서의 동작을 선택하거나 해지 합니다.
+# s: 신호등 인식을 켜거나 끕니다 (시작할 때는 꺼짐, 켜면 자율주행 중 적색 신호에서 정지). 소문자만: 대문자 S 는 방향키 → 와 같은 값.
 # H: 경적 소리 나게 합니다.
 # L: 전조등(Neopixel)을 켜거나 끕니다. 시작할 때는 꺼져 있고, 동물이 보여 멈추면 부저와 함께 켜집니다.
 # A: 전조등이 자동으로 점등 하거나 수동으로 점등 하도록 선택합니다 (시작할 때는 수동).
@@ -70,10 +71,16 @@ WHITE   = 255,255,255                 # White
 BLACK   =   0,  0,  0                 # Black
 GRAY    = 128,128,128                 # Gray
 #--------------------------------------------------------------------------------------------
+import os, sys                        # 공용 모듈은 tankgirl/lib/ 에 있음 (실행 파일만 tankgirl/ 바로 아래)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))
+os.chdir(os.path.dirname(os.path.abspath(__file__)))   # _IMAGE/, sounds/ 같은 상대 경로를 tankgirl/ 기준으로
+# autotank.py 가 이 파일을 실행할 때 True 로 넘김: 학습한 모델로 자동 동작 (아래 AUTOTANK 쓰는 곳 참고)
+AUTOTANK = globals().get('AUTOTANK', False)
+import paths                          # 데이터·모델 폴더 위치 (lib/paths.py)
 import VL53L0X                        # ToF Ranger Library
 import ts                             # Traffic Signal Library
 import NEOPIXEL as nx                 # Adafruit Neopixel Library
-import yolo_detect as yd              # YOLO 동물·사람 탐지 (tankgirl/yolo_detect.py)
+import yolo_detect as yd              # YOLO 동물·사람 탐지 (lib/yolo_detect.py)
 import settings as cfg                # 실험 설정값 (settings_gui.py 로 실행 중에 바꿈)
 import aim                            # 서보 조준 (IF-08)
 import stimulus as stim               # 기피 자극 (IF-09)
@@ -82,8 +89,6 @@ import event_server                   # 원격 조회 API (IF-11)
 import control                        # 설정 GUI 의 실험 명령과 상태 (IF-12)
 import scenario as scn                # 시나리오 시험: 시퀀스를 이어 순서대로 실행 (설정 GUI 시나리오 탭)
 #--------------------------------------------------------------------------------------------
-import os                             # File 읽기(Read) 쓰기(Write)와 관련된 라이브러리
-import sys                            # 커맨드 라인 처리를 위한 라이브러리
 import time                           # 시간(시계) 정보 라이브러리
 import glob                           # 검사조건을 통과한 화일 이름 리스트 생성 라이브러리
 import pickle                         # 파이썬 객채 저장과 읽기 라이브러리
@@ -95,7 +100,8 @@ import traceback                      # 오류 발생 위치 확인 라이브러
 import warnings                       # 라이브러리 경고 메시지 제어
 import threading                      # 서보모터를 정해진 시간만 돌리고 멈추는 타이머
 from gpiozero import AngularServo, Device
-from script.power_check import checkPower  # Raspberry Pi 전압 부족 경고 (tankgirl/script/)
+from power_check import checkPower   # Raspberry Pi 전압 부족 경고 (lib/power_check.py)
+from plain_pickle import loadPlain   # 설정 pickle 을 기본 값만 읽음 (sudo 로 돌아서)
 # gpiozero 의 소프트웨어 PWM 경고는 아래 서보모터 초기화에서 한국어 안내로 대신 출력합니다.
 warnings.filterwarnings('ignore', message='To reduce servo jitter')
 import torch                          # Pytorch
@@ -416,6 +422,11 @@ viewWin = np.zeros((480,800,3),np.uint8)  # 표시되는 윈도우 가로, 세�
 msgBoxL = cv.imread('./_IMAGE/armL.png',cv.IMREAD_COLOR)
 msgBoxR = cv.imread('./_IMAGE/armR.png',cv.IMREAD_COLOR)
 #--------------------------------------------------------------------------------------------
+# YOLO 를 쓸지 창·카메라를 열기 전에 물음: 답을 기다리는 동안 빈 창이 깨져 보이거나 카메라 로그가 질문을 밀어내지 않게.
+# n 이면 ultralytics·모델을 아예 불러오지 않아 시작이 빠르고 CPU 를 덜 씀. 터미널 없이 실행하면(자동 시작 등) 묻지 않고 불러옴.
+useYolo = True
+if sys.stdin.isatty() and not AUTOTANK:   # autotank.py 는 묻지 않고 항상 탐지
+    useYolo = input('YOLO 동물·사람 탐지를 쓸까요? [Y/n] ').strip().lower() != 'n'
 cv.namedWindow('Out', cv.WINDOW_NORMAL | cv.WINDOW_FREERATIO)
 cv.setWindowProperty('Out', cv.WND_PROP_ASPECT_RATIO, cv.WINDOW_FREERATIO)
 # 화면 해상도로 늘려 표시하고(흰 여백 제거) 저장·제어 좌표는 800x480을 유지한다.
@@ -459,6 +470,12 @@ def showView():
         displayBuf = np.empty((DISPLAY_Y, DISPLAY_X, 3), np.uint8)
     cv.resize(viewWin, (DISPLAY_X, DISPLAY_Y), dst=displayBuf)
     cv.imshow('Out', displayBuf)
+
+# 첫 카메라 화면 전까지 빈 창(초기화 안 된 화면)이 깨져 보이지 않게 검은 시작 화면을 먼저 그림
+cv.putText(viewWin, 'STARTING...', (310, 240), cv.FONT_HERSHEY_COMPLEX_SMALL, 2, WHITE, 2)
+showView()
+cv.waitKey(1)                         # 창을 실제로 그리게 이벤트 한 번 처리
+viewWin[:] = 0
 
 #--------------------------------------------------------------------------------------------
 # CSI 카메라는 libcamera 기반이라 cv.VideoCapture(V4L)로는 영상이 None 으로 온다
@@ -757,6 +774,7 @@ def main():
     BLINK_LEFT = False           # 왼쪽 깜빡이
     BLINK_RIGHT = False          # 오른쪽 깜빡이
     TOF_FLAG = False             # 거리 감지 센서 동작 상태
+    SIGNAL_ON = False            # 신호등 인식 ([s] 키). 꺼져 있으면 ts.trafficSign 을 부르지 않아 프레임이 빨라짐
     tofTest = False              # shortcut: [t] 거리 경적 시험 모드(세워 둔 채로도 빵). 시험이 끝나면 [t] 키와 함께 지우기
     YUV = False                  # NVIDIA Cell 디스프레이 모드
     CDS = 'NIGHT'                # CdS 의 상태기록 Day:밝음, Night:어두움 
@@ -851,7 +869,10 @@ def main():
         # 적색 신호등이 인식되면 signRedDelay 에 non zero(RESTART_NUM) 를 저장한다.
         # signRedDelay 이 0 이 아니면 차량은 정지하고 0 이 되면 주행 시작한다.
         # signRedDelay 은 1 프레임 에서 1 씩 감소하여 0 이 된다. 
-        v = '' if not cameraOk else ts.trafficSign(viewWin,  # 카메라 없으면(검은 화면) 신호등을 찾지 않음
+        v = ''
+        if SIGNAL_ON and cameraOk:                     # 카메라 없으면(검은 화면) 신호등을 찾지 않음
+            try:
+                v = ts.trafficSign(viewWin,  # 카메라 없으면(검은 화면) 신호등을 찾지 않음
                         VIEW_FLAG,            # 신호등 데이터 디스프레이
                         TSWIN_XL,             # 카메라 영역 X 축 Left  0~640 
                         TSWIN_YU,             # 카메라 영역 Y 축 Up    0~480 
@@ -870,6 +891,10 @@ def main():
                         THRESH_GREEN*10,      # Green Threshold
                         THRESH_RED*10         # Red Threshold
                         )
+            except Exception as e:                     # 신호등 인식 오류: 기능을 끄고, 걸린 정지는 풀지 않으며 자율주행을 멈춤
+                SIGNAL_ON = False
+                if autoRun: autoRun = False; preKey = ord(' '); mL = 0; mR = 0
+                print('[신호등 오류] 신호등 인식을 끄고 자율주행을 멈춥니다 ([s] 로 다시 켬, [G] 로 다시 출발): %s: %s' % (type(e).__name__, e))
 
         if v == 'G': signRedDelay = 0                  # 녹색 신호등
         if v == 'R' and preKey == 80: 
@@ -887,10 +912,16 @@ def main():
         else:
             GPIO.output(LAMP_R_YELLOW,GPIO.LOW); GPIO.output(LAMP_L_YELLOW,GPIO.LOW) # 노란색 끄기
         # 전방 거리 측정, 경적 발생, 차량 정지 ---------------------------------------------------
-        if TOF_FLAG: 
-            if distance is None or startCycle - distReadTime >= TOF_READ_SEC:
+        if TOF_FLAG and (distance is None or startCycle - distReadTime >= TOF_READ_SEC):
+            try:
                 distance = tof.get_distance()            # VL53L0X TOF 거리 센서 측정 값 가져오기
                 distReadTime = startCycle                # 그 사이 프레임은 마지막 값을 씀
+            except Exception as e:                       # I2C 통신 오류 등: 장애물을 모르는 채 달리지 않도록 자율주행을 멈춤
+                print('[거리 오류] 거리 센서를 끄고 자율주행을 멈춥니다 ([D] 로 다시 켬, [G] 로 다시 출발): %s: %s' % (type(e).__name__, e))
+                TOF_FLAG = False; distance = None; distZone = 'far'
+                GPIO.output(LAMP_BRAKE,GPIO.LOW)
+                if autoRun: autoRun = False; preKey = ord(' '); mL = 0; mR = 0
+        if TOF_FLAG: 
             if startCycle - distLogTime >= DIST_LOG_SEC:  # 구간이 안 바뀌어도 주기적으로 값 기록
                 print('[거리] %dmm' % distance)
                 distLogTime = startCycle
@@ -924,7 +955,7 @@ def main():
                 GPIO.output(LAMP_BRAKE,GPIO.LOW)         # 브레이크 적색 램프 끄기
                 if tofTest: horn = False                 # 시험 모드: 멀어지면 경적 끔
         # 동물·사람 탐지 (YOLO) ---------------------------------------------------------------
-        # 사람이 보이면 정지하고 자극(경적)을 내지 않습니다. 사람 없이 노루·멧돼지만 보이면 경적.
+        # 사람이 보이면 정지하고 자극(경적)을 내지 않습니다. 사람 없이 동물(ANIMAL_NAMES)만 보이면 경적.
         personSeen = False
         animalSeen = False
         boxes = []
@@ -949,7 +980,7 @@ def main():
         animalStop = animalSeen and not personSeen and not SETTINGS['AUTO_SCARE']
         if animalStop and not wasAnimalStop:
             animalHornUntil = startCycle + ANIMAL_HORN_SEC
-            print('[탐지] 동물 → 정지, 빵 + 전조등')
+            print('[탐지] 동물 → %s빵 + 전조등' % ('' if AUTOTANK else '정지, '))
         elif wasAnimalStop and not animalStop:
             print('[탐지] 동물 사라짐 → 원래대로')
         # 사람이 보이면 자극 끄고 서보 멈춤 (SAFE-06 일부). 멈춰 있을 때만 동물 쪽 자동 조준 (AIM-02) ----
@@ -1012,8 +1043,9 @@ def main():
             cv.putText(viewWin, f'{lightMode} {CDS} {lightCar}',(510,475),cv.FONT_HERSHEY_PLAIN,1,GREEN)
             cv.putText(viewWin, 'Lane Detect Area', (WIN_XL+90,WIN_YU+18),cv.FONT_HERSHEY_PLAIN,1,YELLOW)
             cv.rectangle(viewWin,(WIN_XL+80,WIN_YU),(WIN_XR+80,WIN_YD),YELLOW,1)  # 차선 검색 영역 표시
-            cv.putText(viewWin, 'Traffic Siginal Area', (TSWIN_XL+90,TSWIN_YU+18),cv.FONT_HERSHEY_PLAIN,1,CYAN)
-            cv.rectangle(viewWin,(TSWIN_XL+80,TSWIN_YU),(TSWIN_XR+80,TSWIN_YD),CYAN,1)  # 신호등 검색 영역 표시
+            if SIGNAL_ON:                                   # 신호등 인식이 켜져 있을 때만 검색 영역 표시
+                cv.putText(viewWin, 'Traffic Siginal Area', (TSWIN_XL+90,TSWIN_YU+18),cv.FONT_HERSHEY_PLAIN,1,CYAN)
+                cv.rectangle(viewWin,(TSWIN_XL+80,TSWIN_YU),(TSWIN_XR+80,TSWIN_YD),CYAN,1)  # 신호등 검색 영역 표시
 
             if YUV:
                 viewWin[407:407+66,300:300+200] = imageYUVG
@@ -1040,7 +1072,7 @@ def main():
         cv.putText(viewWin, f'{mL:3d}', (15,340),cv.FONT_HERSHEY_COMPLEX_SMALL,1,WHITE)
         cv.putText(viewWin, f'{mR:3d}', (735,340),cv.FONT_HERSHEY_COMPLEX_SMALL,1,WHITE)
         # 자율 주행 모드에서 Red 신호(0 보다 큰 수)이거나 사람·동물이 보이면 정지. 사라지면 autoRun 그대로라 다시 주행 --
-        if signRedDelay > 0 or animalStop:
+        if signRedDelay > 0 or (animalStop and not AUTOTANK):   # autotank.py: 동물은 부저·라이트만, 바퀴는 계속
             if autoRun or preKey == 82:           # 자율주행 모드일 또는 커서 Up 키
                 mL = 0; mR = 0
         if (personSeen or not cameraOk) and autoRun:   # 사람, 카메라 없음: 자율주행만 멈춤. 방향키 직접 주행은 그대로
@@ -1098,6 +1130,10 @@ def main():
             if not tofTest: horn = False
             print('[거리] 시험 모드 %s%s' % ('켬: 세워 둔 채로도 경적 거리 안이면 빵' if tofTest else '끔',
                                            '' if TOF_FLAG or not tofTest else ' (거리 센서가 꺼져 있음 → [D] 로 켜세요)'))
+        elif keyBoard == ord('s'):                            # 신호등 인식 On/Off (소문자만)
+            SIGNAL_ON = not SIGNAL_ON
+            if not SIGNAL_ON: signRedDelay = 0                # 끄면 적색 신호 정지도 바로 풂
+            print('[신호등] %s ([s] 키)' % ('켬 → 자율주행 중 적색 신호에서 정지' if SIGNAL_ON else '끔'))
         elif keyBoard == ord('d') or keyBoard == ord('D'):    # ToF Range Sensor
             TOF_FLAG = not TOF_FLAG
             if TOF_FLAG: 
@@ -1188,20 +1224,14 @@ if __name__ == '__main__':
         imageDir = sys.argv[1]        # Track Image 저장 디렉토리
     
     print('imageDir', imageDir)
-    # YOLO 를 쓸지 먼저 물음: n 이면 ultralytics·모델을 아예 불러오지 않아 시작이 빠르고 CPU 를 덜 씀.
-    # 터미널 없이 실행하면(자동 시작 등) 묻지 않고 불러옴.
-    useYolo = True
-    if sys.stdin.isatty():
-        useYolo = input('YOLO 동물·사람 탐지를 쓸까요? [Y/n] ').strip().lower() != 'n'
 
     ################################################################
     # 사용자 이름
     username = os.getlogin()
     # Downloads 안에 있는 모델 *.pt 파일 리스트 생성
     file_listD = glob.glob(f'/home/{username}/{downLoads}/_{imageDir}_*.pt')
-    current_directory = os.getcwd()  # 현재 작업 디렉토리
-    # 프로젝트 디렉토리에 있는 모델 *.pt 파일 리스트 생성
-    file_listC = glob.glob(os.path.join(current_directory,f'{imageDir}/_{imageDir}_*.pt'))
+    # 프로젝트 디렉토리(data/drive/<프로젝트>/)에 있는 모델 *.pt 파일 리스트 생성
+    file_listC = glob.glob(os.path.join(paths.projectDir(imageDir), f'_{imageDir}_*.pt'))
     # Downloads 디렉토리의 파일과 프로젝트 디렉토리 내의 화일을 병합
     file_list = file_listD + file_listC
     # 파일의 수정 시간을 가져와서 (파일 경로, 수정 시간) 형태로 저장
@@ -1273,7 +1303,7 @@ if __name__ == '__main__':
         modelFile = 'Manual Mode'
     # YOLO 탐지 모델: tankgirl.py 옆 models/detection/ 폴더 (detect_models.zip 을 풀어 둔 곳) ----------------
     detector = None
-    yoloDir = os.path.join(BASE_DIR, 'models', 'detection')
+    yoloDir = paths.MODEL_DETECT_DIR
     if not useYolo:
         print('[탐지] 시작할 때 n 을 골라 YOLO 를 불러오지 않습니다 → 탐지 없이 주행만 합니다.')
     elif yd.hasModels(yoloDir):
@@ -1295,39 +1325,44 @@ if __name__ == '__main__':
         except OSError as e:
             print('[조회 서버 오류] 포트 %d 를 열지 못했습니다 → 서버 없이 주행: %s' % (SETTINGS['EVENT_SERVER_PORT'], e))
     # 트랙 윈도우 파일
-    t = './'+imageDir+'/_'+imageDir+'_track.pickle'
+    t = os.path.join(paths.projectDir(imageDir), '_'+imageDir+'_track.pickle')   # gtank.py 가 저장한 차선 영역
     if os.path.exists(t):
-        with open(t, 'rb') as f:
-            d = pickle.load(f)
+        try:
+            d = loadPlain(t, 4)                                          # sudo 로 돌아서 기본 값만 읽음
             WIN_XL = d[0]; WIN_XR = d[1]; WIN_YU = d[2]; WIN_YD = d[3]  # 800 x 480 스크린 모드
             # d[4](자동 점등), d[5](수동 점등)는 쓰지 않음: 전조등은 꺼진 채 시작하고 동물이 보이거나 [L] 키로만 켬
-        print('WIN_XL:',WIN_XL,'WIN_XR:',WIN_XR, 'WIN_YU:',WIN_YU,'WIN_YD:', WIN_YD)
-        print('트랙 윈도우 파일', t, ' 을 읽었습니다.')
+            print('WIN_XL:',WIN_XL,'WIN_XR:',WIN_XR, 'WIN_YU:',WIN_YU,'WIN_YD:', WIN_YD)
+            print('트랙 윈도우 파일', t, ' 을 읽었습니다.')
+        except (OSError, ValueError, pickle.UnpicklingError, EOFError) as e:
+            print('[설정 오류] 트랙 윈도우 파일 %s 을 읽지 못해 기본 영역을 씁니다: %s' % (t, e))
     else:
         print('트랙 윈도우 파일', t, ' 이 없습니다.')
 
     # 신호등 파라메터 읽기
-    fn = './'+imageDir+'/_'+imageDir+'_TS.pickle'
+    fn = os.path.join(paths.projectDir(imageDir), '_'+imageDir+'_TS.pickle')
+    d = None
     if os.path.exists(fn):
-        with open(fn, 'rb') as fr:
-            d = pickle.load(fr)
-
-            TSWIN_XL = d[0];             # 카메라 영역 X 축 Left  0~640 
-            TSWIN_YU = d[1];             # 카메라 영역 Y 축 Up    0~480 
-            TSWIN_XR = d[2];             # 카메라 영역 X 축 Right 0~640 
-            TSWIN_YD = d[3];             # 카메라 영역 Y 축 Down  0~480
-            minRadius = d[4];            # 신호등 최소 반지름      >8
-            maxRadius = d[5];            # 신호등 최대 반지름      <40
-            lineLeadAngGREEN = d[6];     # HSV 색상 좌표계에서 시작(Lead) 라인 각도(/180)
-            lineTailAngGREEN = d[7];     # HSV 색상 좌표계에서 종료(Tail) 라인 각도(/180)
-            lineLeadAngRED = d[8];       # HSV 색상 좌표계에서 시작(Lead) 라인 각도(/180)
-            lineTailAngRED = d[9];       # HSV 색상 좌표계에서 종료(Tail) 라인 각도(/180)
-            saturationHalfGREEN = d[10]; # Green Saturation
-            saturationHalfRED = d[11];   # Red Saturation
-            HSV_valueGREEN = d[12];      # Green Value
-            HSV_valueRED = d[13];        # Red Value
-            THRESH_GREEN = d[14];        # Green Threshold
-            THRESH_RED = d[15];          # Red Threshold
+        try:
+            d = loadPlain(fn, 16)                                        # sudo 로 돌아서 기본 값만 읽음
+        except (OSError, ValueError, pickle.UnpicklingError, EOFError) as e:
+            print('[설정 오류] 신호등 데이터 파일 %s 을 읽지 못해 기본값을 씁니다: %s' % (fn, e))
+    if d is not None:
+        TSWIN_XL = d[0];             # 카메라 영역 X 축 Left  0~640 
+        TSWIN_YU = d[1];             # 카메라 영역 Y 축 Up    0~480 
+        TSWIN_XR = d[2];             # 카메라 영역 X 축 Right 0~640 
+        TSWIN_YD = d[3];             # 카메라 영역 Y 축 Down  0~480
+        minRadius = d[4];            # 신호등 최소 반지름      >8
+        maxRadius = d[5];            # 신호등 최대 반지름      <40
+        lineLeadAngGREEN = d[6];     # HSV 색상 좌표계에서 시작(Lead) 라인 각도(/180)
+        lineTailAngGREEN = d[7];     # HSV 색상 좌표계에서 종료(Tail) 라인 각도(/180)
+        lineLeadAngRED = d[8];       # HSV 색상 좌표계에서 시작(Lead) 라인 각도(/180)
+        lineTailAngRED = d[9];       # HSV 색상 좌표계에서 종료(Tail) 라인 각도(/180)
+        saturationHalfGREEN = d[10]; # Green Saturation
+        saturationHalfRED = d[11];   # Red Saturation
+        HSV_valueGREEN = d[12];      # Green Value
+        HSV_valueRED = d[13];        # Red Value
+        THRESH_GREEN = d[14];        # Green Threshold
+        THRESH_RED = d[15];          # Red Threshold
 
         HSV_hueLeadGREEN = int(lineLeadAngGREEN/2)  # HSV 색상 좌표계에서 시작(Lead) 라인 각도(/180)
         HSV_hueTailGREEN = int(lineTailAngGREEN/2)  # HSV 색상 좌표계에서 종료(Tail) 라인 각도(/180)
