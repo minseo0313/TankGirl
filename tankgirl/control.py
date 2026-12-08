@@ -1,9 +1,9 @@
 #############################################################################################
 #
-# <control.py>  설정 GUI ↔ ar.py 실험 명령과 상태 (IF-12)
+# <control.py>  설정 GUI ↔ tankgirl.py 실험 명령과 상태 (IF-12)
 #
-# 서보 핀은 ar.py 가 잡고 있으므로 GUI 는 직접 움직이지 않고 runtime/control.json 에 명령을 씁니다.
-# ar.py 는 프레임마다 새 명령이 있는지 보고 실행한 뒤, 1초마다 runtime/status.json 에 상태를 씁니다.
+# 서보 핀은 tankgirl.py 가 잡고 있으므로 GUI 는 직접 움직이지 않고 runtime/control.json 에 명령을 씁니다.
+# tankgirl.py 는 프레임마다 새 명령이 있는지 보고 실행한 뒤, 1초마다 runtime/status.json 에 상태를 씁니다.
 #
 # 자체 점검: python3 control.py
 #
@@ -13,8 +13,8 @@ from settings import RUNTIME_DIR, readJson, writeJsonAtomic
 
 CONTROL_FILE = RUNTIME_DIR / 'control.json'
 STATUS_FILE = RUNTIME_DIR / 'status.json'
-COMMAND_MAX_AGE_SEC = 5.0     # 이보다 오래된 명령은 실행하지 않음 (ar.py 를 늦게 켰을 때 옛 명령 방지)
-STATUS_ALIVE_SEC = 3.0        # 상태가 이보다 오래되면 GUI 는 ar.py 가 꺼진 것으로 봄
+COMMAND_MAX_AGE_SEC = 5.0     # 이보다 오래된 명령은 실행하지 않음 (tankgirl.py 를 늦게 켰을 때 옛 명령 방지)
+STATUS_ALIVE_SEC = 3.0        # 상태가 이보다 오래되면 GUI 는 tankgirl.py 가 꺼진 것으로 봄
 
 # 명령: 필요한 인자
 COMMANDS = {
@@ -41,7 +41,7 @@ def send(cmd, path=CONTROL_FILE, **args):
     return cid
 
 class CommandReader:
-    '''ar.py 에서 프레임마다 poll(). 새 명령이 있으면 dict, 없으면 None.'''
+    '''tankgirl.py 에서 프레임마다 poll(). 새 명령이 있으면 dict, 없으면 None.'''
     def __init__(self, path=CONTROL_FILE):
         self.path = path
         old = readJson(path) or {}
@@ -76,7 +76,7 @@ def writeStatus(status, path=STATUS_FILE):
     writeJsonAtomic(path, dict(status, time=time.time()))
 
 def readStatus(path=STATUS_FILE, now=None):
-    '''(상태 dict 또는 None, ar.py 가 살아 있나).'''
+    '''(상태 dict 또는 None, tankgirl.py 가 살아 있나).'''
     s = readJson(path)
     now = time.time() if now is None else now
     return s, bool(s) and now - float(s.get('time', 0)) < STATUS_ALIVE_SEC
@@ -86,7 +86,7 @@ if __name__ == '__main__':
     from pathlib import Path
     with tempfile.TemporaryDirectory() as t:
         cf, sf = Path(t) / 'control.json', Path(t) / 'status.json'
-        send('aim_center', path=cf)                       # ar.py 를 켜기 전에 보낸 명령
+        send('aim_center', path=cf)                       # tankgirl.py 를 켜기 전에 보낸 명령
         r = CommandReader(cf)
         assert r.poll() is None                           # 무시
         time.sleep(0.01)

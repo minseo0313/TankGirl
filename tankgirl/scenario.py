@@ -6,21 +6,21 @@
 # 시퀀스   = 세부 단계(예: "사진 찍기", "서보를 동물 쪽으로", "스피커: 빵 소리")의 목록
 # 단계     = (설명, 동작, 다음 단계까지 기다리는 초). 설명의 {name} 은 시나리오 대상 이름으로 바뀝니다.
 #
-# 동작은 ar.py 가 실행합니다. None 이면 기다리기만 합니다 (탐지는 아직 AI 없이 "나타났다고 봄").
+# 동작은 tankgirl.py 가 실행합니다. None 이면 기다리기만 합니다 (탐지는 아직 AI 없이 "나타났다고 봄").
 #   ('photo',)        지금 카메라 화면을 사진으로 잡아 둠 (기록할 때 이 사진을 씀)
 #   ('aim',)          시나리오 대상 위치(x, y) 쪽으로 서보 조준
 #   ('center',)       서보 가운데,  ('hold',) 서보 그 자리에서 멈춤
 #   ('servo_to', 위아래, 좌우)  그 각도로 (도),  ('servo_by', 위아래, 좌우)  지금 각도에서 그만큼 더 (도, +/-)
 #   ('sweep', 시작, 끝)  좌우 서보(2번)를 단계 시간 동안 시작 각도에서 끝 각도로 천천히 (한 번에 튀지 않게)
-#                     둘 다 ar.py 가 설정의 서보 범위(AIM_TILT_MIN/MAX 등)로 잘라서 보냅니다
-#   ('horn', on/off)  차의 부저 켜기/끄기 (ar.py [H] 경적과 같은 부저),  ('lamp', on/off) 전조등 켜기/끄기 ([L] 네오픽셀)
+#                     둘 다 tankgirl.py 가 설정의 서보 범위(AIM_TILT_MIN/MAX 등)로 잘라서 보냅니다
+#   ('horn', on/off)  차의 부저 켜기/끄기 (tankgirl.py [H] 경적과 같은 부저),  ('lamp', on/off) 전조등 켜기/끄기 ([L] 네오픽셀)
 #   ('stim', kind)    자극 켜기 (sound_a 음향 A, sound_b 음향 B, sound_led 음향과 LED),  ('stim_stop',) 끄기
 #   ('log', result)   기록 (left 이탈, stayed 잔류, unknown 관찰 불가, uncertain 불확실, person_stop 사람으로 중지)
-# 실행 중 실제 탐지에 사람이 보이거나, 탐지가 멈추거나, [Space] / [중지] 를 누르면 ar.py 가 바로 멈춥니다.
+# 실행 중 실제 탐지에 사람이 보이거나, 탐지가 멈추거나, [Space] / [중지] 를 누르면 tankgirl.py 가 바로 멈춥니다.
 #
 # 새 시나리오를 만들려면 SEQUENCES 에서 골라 SCENARIOS 에 순서대로 적습니다.
 # 시퀀스의 세부 단계는 설정 GUI "시퀀스 편집" 탭에서 고칠 수 있습니다 → runtime/sequences.json 에 저장.
-# 파일이 있으면 아래 SEQUENCES(기본값) 대신 그 내용을 씁니다. ar.py 는 시나리오를 시작할 때마다 다시 읽습니다.
+# 파일이 있으면 아래 SEQUENCES(기본값) 대신 그 내용을 씁니다. tankgirl.py 는 시나리오를 시작할 때마다 다시 읽습니다.
 #
 # 자체 점검: python3 scenario.py
 #
@@ -33,7 +33,7 @@ from stimulus import KINDS
 SEQ_FILE = RUNTIME_DIR / 'sequences.json'
 MAX_STEP_SEC = 60                                          # 단계 하나가 기다리는 최대 시간
 ANGLES = 'angles'                                          # 위아래, 좌우 각도 두 숫자를 받는 동작
-ANGLE_RANGE = {'servo_to': (0, 180), 'servo_by': (-180, 180), 'sweep': (0, 180)}
+ANGLE_RANGE = {'servo_to': (0, 270), 'servo_by': (-180, 180), 'sweep': (90, 270)}  # 서보 2(좌우)는 90~270도
 ANGLE_LABELS = {'servo_to': ('위아래', '좌우'), 'servo_by': ('위아래', '좌우'), 'sweep': ('좌우 시작', '끝')}
 # 고를 수 있는 동작: 이름 → (GUI 표시, 고를 값 / ANGLES / None)
 ACTIONS = {'wait': ('기다리기', None), 'photo': ('사진 찍기', None), 'aim': ('대상 쪽으로 조준', None),
@@ -47,8 +47,8 @@ ACTIONS = {'wait': ('기다리기', None), 'photo': ('사진 찍기', None), 'ai
 # 탐지는 아직 하지 않고 "동물이 있다"고 보고 기능을 규칙 순서대로 실행합니다.
 SEQUENCES = {
     'scan':   ('서보를 돌리며 찾는다', [
-        ('서보를 왼쪽으로', ('servo_to', 90, 45), 0.5),
-        ('오른쪽으로 천천히 돌리기', ('sweep', 45, 120), 2)]),
+        ('서보를 왼쪽으로', ('servo_to', 90, 135), 0.5),
+        ('오른쪽으로 천천히 돌리기', ('sweep', 135, 210), 2)]),
     'found':  ('카메라에 잡힌다', [
         ('카메라에 {name}가 잡힘, 서보 멈춤', None, 0.3)]),
     'scare':  ('빵 소리와 LED 를 함께 켠다', [
@@ -70,7 +70,7 @@ DEER = {'name': '노루', 'species': 'roe_deer', 'x': 480, 'y': 120, 'zone': 2}
 BOAR = {'name': '멧돼지', 'species': 'wild_boar', 'x': 320, 'y': 240, 'zone': None}   # 구역은 아직 안 정함 (S-09)
 SCENARIOS = {
     'S-02': ('서보로 찾고 빵 소리 + LED', DEER, ['scan', 'found', 'scare', 'return']),
-    'S-A': ('동물이 탐지되면 빵 + LED (자동)', DEER, ['scare', 'return']),   # ar.py 가 탐지되면 자동 실행 (AUTO_SCARE)
+    'S-A': ('동물이 탐지되면 빵 + LED (자동)', DEER, ['scare', 'return']),   # tankgirl.py 가 탐지되면 자동 실행 (AUTO_SCARE)
     'S-B': ('멧돼지가 탐지되면 사진 + 빵 + LED + 기록 (자동)', BOAR, ['snap', 'scare', 'record', 'return']),   # 시험: S-16
 }
 # 그 밖의 시나리오(사람, 장애물 등)는 docs/scenarios/scenarios.md 에만 있습니다
@@ -132,7 +132,7 @@ def outline(sid, seqs=None):
     return [(seqs[q][0], [step[0].replace('{name}', target['name']) for step in seqs[q][1]]) for q in order]
 
 class Player:
-    '''ar.py 가 프레임마다 step() 을 불러, 때가 된 동작을 받아 실행합니다.'''
+    '''tankgirl.py 가 프레임마다 step() 을 불러, 때가 된 동작을 받아 실행합니다.'''
     def __init__(self, sid, now, sequences=None):
         if sid not in SCENARIOS:
             raise ValueError('모르는 시나리오: %s' % sid)
@@ -143,7 +143,7 @@ class Player:
         self.seqTitles = [sequences[q][0] for q in seqs]
         self.index, self.nextAt, self.start, self.seq = 0, now, now, -1
         self.stimuli, self.done, self.history = [], not self.steps, []   # 단계를 다 지웠으면 바로 끝
-        self.photo = None                                 # ('photo',) 로 잡은 화면 (ar.py 가 넣음)
+        self.photo = None                                 # ('photo',) 로 잡은 화면 (tankgirl.py 가 넣음)
         self.sweep, self.lastPan = None, None             # 진행 중인 '서보 좌우로 돌리기' (시작 시각, 시간, 시작, 끝)
 
     def _label(self, i):
@@ -220,9 +220,9 @@ if __name__ == '__main__':
         assert ('stim', 'sound_b') in acts and '          - 삑 노루' in p.history        # 편집한 단계로 실행
         assert checkStep(('위로', ['servo_to', '100', 60.0], 1)) == ('위로', ('servo_to', 100, 60), 1.0)
         assert checkStep(('더', ('servo_by', -20, 15), 0))[1] == ('servo_by', -20, 15)
-        assert checkStep(('쓸기', ('sweep', 30, 150), 2))[1] == ('sweep', 30, 150)
+        assert checkStep(('쓸기', ('sweep', 120, 240), 2))[1] == ('sweep', 120, 240)
         for bad in (('', None, 1), ('x', ('stim', 'rm'), 1), ('x', ('aim', 'a'), 1), ('x', ('log',), 1),
-                    ('x', None, 999), ('x', ('nope',), 1), ('x', None, 'abc'), ('x', ('servo_to', 200, 90), 1),
+                    ('x', None, 999), ('x', ('nope',), 1), ('x', None, 'abc'), ('x', ('servo_to', 300, 90), 1),
                     ('x', ('servo_to', 90), 1), ('x', ('servo_by', 'a', 1), 1), ('x', ('servo_by', -181, 0), 1),
                     ('x', ('sweep', -5, 90), 1)):
             try:
@@ -245,7 +245,7 @@ if __name__ == '__main__':
     p = Player('S-02', 0.0)
     acts = [a for t in range(0, 200) for a in p.step(t * 0.05)]
     pans = [a[1] for a in acts if a[0] == 'servo_pan']
-    assert acts[0] == ('servo_to', 90, 45) and pans[0] == 45 and pans[-1] == 120
+    assert acts[0] == ('servo_to', 90, 135) and pans[0] == 135 and pans[-1] == 210
     assert pans == sorted(pans) and len(pans) > 20                      # 한 번에 튀지 않고 조금씩
     kinds = [a if a[0] in ('horn', 'lamp') else a[0] for a in acts if a[0] != 'servo_pan']
     assert kinds == ['servo_to', ('lamp', 'on'), ('horn', 'on'), ('horn', 'off'), ('lamp', 'off'), 'center'], kinds

@@ -5,13 +5,13 @@
 # $ python3 settings_gui.py        (aicar 폴더에서, VNC 데스크톱의 터미널)
 #
 # - ★ 표시 = 원본 aicar 에 처음부터 있던 값 (되도록 바꾸지 않음). 거의 안 바꾸는 값은 [고급 설정 보기]를 켜야 보임
-# - 설정 탭: 값을 바꾸고 [저장] (Ctrl+S) → 실행 중인 ar.py 가 0.5초 안에 다시 읽어 바로 반영합니다.
-#           "재시작 필요" 표시가 있는 항목만 ar.py 를 다시 켜야 반영됩니다.
-# - 시나리오 탭: 왼쪽에서 시나리오를 고르고 [실행] → ar.py 가 시퀀스(큰 동작)를 순서대로 이어 서보, 자극, 기록을 실행.
+# - 설정 탭: 값을 바꾸고 [저장] (Ctrl+S) → 실행 중인 tankgirl.py 가 0.5초 안에 다시 읽어 바로 반영합니다.
+#           "재시작 필요" 표시가 있는 항목만 tankgirl.py 를 다시 켜야 반영됩니다.
+# - 시나리오 탭: 왼쪽에서 시나리오를 고르고 [실행] → tankgirl.py 가 시퀀스(큰 동작)를 순서대로 이어 서보, 자극, 기록을 실행.
 #               가운데에서 시퀀스 이름과 세부 단계(설명, 동작, 값, 기다리는 초)를 바로 고치고 추가, 삭제, 순서 바꾸기.
-#               [저장] → runtime/sequences.json, ar.py 는 다음 실행부터 반영. 오른쪽에 진행 로그.
+#               [저장] → runtime/sequences.json, tankgirl.py 는 다음 실행부터 반영. 오른쪽에 진행 로그.
 #               시나리오별 시퀀스 순서는 scenario.py SCENARIOS.
-# - 실험 탭: 서보 이동, 가상 위치 조준, 자극, 기록 시험. ar.py 가 실행 중일 때 ar.py 가 실행합니다.
+# - 실험 탭: 서보 이동, 가상 위치 조준, 자극, 기록 시험. tankgirl.py 가 실행 중일 때 tankgirl.py 가 실행합니다.
 # tkinter 가 없으면: sudo apt install python3-tk
 #
 #############################################################################################
@@ -53,7 +53,7 @@ class SettingsApp:
 
         top = ttk.Frame(root, padding=(12, 8))
         top.pack(fill='x')
-        self.connLabel = ttk.Label(top, text='ar.py 확인 중…')
+        self.connLabel = ttk.Label(top, text='tankgirl.py 확인 중…')
         self.connLabel.pack(side='left')
         self.topmost = tk.BooleanVar(value=True)
         ttk.Checkbutton(top, text='항상 위', variable=self.topmost, command=self._applyTopmost).pack(side='right')
@@ -64,7 +64,7 @@ class SettingsApp:
 
         nb = ttk.Notebook(root)
         nb.pack(fill='both', expand=True, padx=8 if self.small else 12)
-        self.seqs = self._editable(scn.loadSequences())   # 시나리오 탭에서 고치는 사본 (저장 전까지 ar.py 에 안 감)
+        self.seqs = self._editable(scn.loadSequences())   # 시나리오 탭에서 고치는 사본 (저장 전까지 tankgirl.py 에 안 감)
         nb.add(self._scenarioTab(nb), text='시나리오')
         groups = []
         for p in settings.SCHEMA:
@@ -138,7 +138,7 @@ class SettingsApp:
             w.yview_scroll(-1 if (getattr(e, 'num', 0) == 4 or e.delta > 0) else 1, 'units')
 
     def _placeWindow(self):
-        '''화면 나누기(설정 SPLIT_SCREEN)면 ar.py 카메라 창 오른쪽 남은 자리에 맞춰 띄웁니다.'''
+        '''화면 나누기(설정 SPLIT_SCREEN)면 tankgirl.py 카메라 창 오른쪽 남은 자리에 맞춰 띄웁니다.'''
         if not self.values['SPLIT_SCREEN']:
             return
         self.root.update_idletasks()
@@ -154,7 +154,7 @@ class SettingsApp:
                     for i in canvas.find_all() if canvas.type(i) == 'window'), default=0)
 
     def _applyTopmost(self):
-        # ar.py 의 OpenCV 창이 전체 화면이라 이 창이 뒤로 숨지 않게 합니다
+        # tankgirl.py 의 OpenCV 창이 전체 화면이라 이 창이 뒤로 숨지 않게 합니다
         self.root.attributes('-topmost', self.topmost.get())
 
     def _applyAdv(self):
@@ -237,7 +237,7 @@ class SettingsApp:
         except (ValueError, OSError) as e:
             messagebox.showerror('저장하지 않았습니다', str(e))
             return
-        self.msg.config(text='저장함 → ar.py 가 곧 반영합니다')
+        self.msg.config(text='저장함 → tankgirl.py 가 곧 반영합니다')
 
     def _setVars(self, values):
         for k, v in self.vars.items():
@@ -253,7 +253,7 @@ class SettingsApp:
             messagebox.showerror('저장 실패', '파일을 쓰지 못했습니다: %s' % e)
             return
         self._setVars(self.values)
-        self.msg.config(text='저장함 → ar.py 가 곧 반영합니다')
+        self.msg.config(text='저장함 → tankgirl.py 가 곧 반영합니다')
 
     def reload(self):
         self.values = settings.load()
@@ -293,7 +293,7 @@ class SettingsApp:
         ttk.Label(top, text='규칙 기반: 고른 시나리오를 [▶ 실행] 으로 바로 순서대로', foreground=self.HINT).grid(
             row=1, column=0, columnspan=3, sticky='w', pady=(2, 0))
 
-        # 탐지 기반: 동물이 탐지되면 고른 시나리오를 자동 실행 (값은 바로 저장 → ar.py 가 0.5초 안에 반영)
+        # 탐지 기반: 동물이 탐지되면 고른 시나리오를 자동 실행 (값은 바로 저장 → tankgirl.py 가 0.5초 안에 반영)
         auto = ttk.Frame(top)
         auto.grid(row=2, column=0, columnspan=3, sticky='w', pady=(4, 0))
         self.autoOn = tk.BooleanVar(value=self.values['AUTO_SCARE'])
@@ -311,7 +311,7 @@ class SettingsApp:
         cool.bind('<Return>', lambda e: self._saveOne('AUTO_SCARE_COOLDOWN', self.autoCool.get()))
         cool.pack(side='left')
         ttk.Label(auto, text='초').pack(side='left', padx=(2, 0))
-        self.detectLabel = ttk.Label(top, text='탐지: ar.py 확인 중', foreground=self.HINT)
+        self.detectLabel = ttk.Label(top, text='탐지: tankgirl.py 확인 중', foreground=self.HINT)
         self.detectLabel.grid(row=3, column=0, columnspan=3, sticky='w')
 
         self.scnNow = ttk.Label(top, text='지금: 대기', font=self.boldFont, foreground=self.ACCENT)
@@ -516,11 +516,11 @@ class SettingsApp:
 
         servo = ttk.LabelFrame(f, text='서보 (서보 1 위아래, 서보 2 좌우)', padding=8)
         servo.pack(fill='x', pady=4)
-        self.tilt, self.pan = tk.StringVar(value='90'), tk.StringVar(value='90')
+        self.tilt, self.pan = tk.StringVar(value='90'), tk.StringVar(value='180')
         ttk.Label(servo, text='위아래').grid(row=0, column=0)
         ttk.Spinbox(servo, textvariable=self.tilt, from_=0, to=180, increment=5, width=6).grid(row=0, column=1, padx=4)
         ttk.Label(servo, text='좌우').grid(row=0, column=2)
-        ttk.Spinbox(servo, textvariable=self.pan, from_=0, to=180, increment=5, width=6).grid(row=0, column=3, padx=4)
+        ttk.Spinbox(servo, textvariable=self.pan, from_=90, to=270, increment=5, width=6).grid(row=0, column=3, padx=4)
         ttk.Button(servo, text='이 각도로', command=lambda: self._sendNums('aim_angle', tilt=self.tilt, pan=self.pan)).grid(row=0, column=4, padx=4)
         ttk.Button(servo, text='가운데로', command=lambda: self._send('aim_center')).grid(row=0, column=5, padx=4)
         ttk.Button(servo, text='힘 풀기', command=lambda: self._send('aim_hold')).grid(row=0, column=6, padx=4)
@@ -534,7 +534,7 @@ class SettingsApp:
         ttk.Spinbox(point, textvariable=self.py, from_=0, to=479, increment=20, width=6).grid(row=0, column=3, padx=4)
         ttk.Button(point, text='조준 1번', command=lambda: self._sendNums('aim_point', x=self.px, y=self.py)).grid(row=0, column=4, padx=4)
 
-        stim = ttk.LabelFrame(f, text='자극 (사람이 보이면 ar.py 가 바로 끔)', padding=8)
+        stim = ttk.LabelFrame(f, text='자극 (사람이 보이면 tankgirl.py 가 바로 끔)', padding=8)
         stim.pack(fill='x', pady=4)
         self.kind = tk.StringVar(value=KINDS[0])
         ttk.Combobox(stim, textvariable=self.kind, values=KINDS, state='readonly', width=12).grid(row=0, column=0, padx=4)
@@ -550,7 +550,7 @@ class SettingsApp:
         self.result.trace_add('write', lambda *a: self.resultLabel.config(text=RESULT_LABELS.get(self.result.get(), '')))
         ttk.Button(log, text='기록 남기기', command=lambda: self._send('log_test', result=self.result.get())).grid(row=0, column=2, padx=4)
 
-        st = ttk.LabelFrame(f, text='ar.py 상태', padding=8)
+        st = ttk.LabelFrame(f, text='tankgirl.py 상태', padding=8)
         st.pack(fill='both', expand=True, pady=4)
         self.statusText = ttk.Label(st, text='', justify='left')
         self.statusText.pack(anchor='w')
@@ -567,8 +567,8 @@ class SettingsApp:
     def _send(self, cmd, **args):
         _, alive = control.readStatus()
         if not alive:
-            messagebox.showwarning('ar.py 가 꺼져 있음', '실험 명령은 ar.py 가 실행 중일 때 동작합니다.\n'
-                                   '다른 터미널에서 python3 ar.py <프로젝트> 를 먼저 실행하세요.')
+            messagebox.showwarning('tankgirl.py 가 꺼져 있음', '실험 명령은 tankgirl.py 가 실행 중일 때 동작합니다.\n'
+                                   '다른 터미널에서 python3 tankgirl.py <프로젝트> 를 먼저 실행하세요.')
             return
         try:
             control.send(cmd, **args)
@@ -580,7 +580,7 @@ class SettingsApp:
     def refreshStatus(self):
         s, alive = control.readStatus()
         if alive:
-            self.connLabel.config(text='● ar.py 실행 중', foreground='#248A3D')
+            self.connLabel.config(text='● tankgirl.py 실행 중', foreground='#248A3D')
             lines = [
                 '상태: %s   탐지: %s' % (s.get('state'), '켜짐' if s.get('detect_on') else '꺼짐'),
                 '사람: %s   동물: %s' % ('보임' if s.get('person') else '-', '보임' if s.get('animal') else '-'),
@@ -602,9 +602,9 @@ class SettingsApp:
                                 else '자극, 서보 실험 명령은 거부됩니다 (안전 탭에서 허용 가능)'))
             self.statusText.config(text='\n'.join(lines))
         else:
-            self.connLabel.config(text='○ ar.py 꺼짐', foreground='#B25000')
+            self.connLabel.config(text='○ tankgirl.py 꺼짐', foreground='#B25000')
             self.statusText.config(text='')
-            self.detectLabel.config(text='탐지: ar.py 가 꺼져 있어 알 수 없음')
+            self.detectLabel.config(text='탐지: tankgirl.py 가 꺼져 있어 알 수 없음')
         self.root.after(STATUS_REFRESH_MS, self.refreshStatus)
 
 def build(root):

@@ -36,13 +36,13 @@ class Stimulus:
         self.errors = []                     # 마지막 start() 에서 못 켠 이유
 
     def _soundPath(self, kind, s):
-        '''aicar/sounds/ 안의 파일만. 밖을 가리키면 None.'''
+        '''tankgirl/sounds/ 안의 파일만. 밖을 가리키면 None.'''
         name = s['SOUND_B_FILE'] if kind == 'sound_b' else s['SOUND_A_FILE']
         p = (self.baseDir / name).resolve()
         return p if (self.baseDir / 'sounds').resolve() in p.parents else None
 
     def _fail(self, msg):
-        '''못 켠 이유를 남기고 터미널에도 출력합니다 (ar.py 가 GUI 진행 로그에 보여 줌).'''
+        '''못 켠 이유를 남기고 터미널에도 출력합니다 (tankgirl.py 가 GUI 진행 로그에 보여 줌).'''
         self.errors.append(msg)
         print('[자극 오류] %s' % msg)
         return False
@@ -66,7 +66,7 @@ class Stimulus:
     def _startSound(self, kind, s):
         path = self._soundPath(kind, s)
         if path is None:
-            return self._fail('소리 파일은 aicar/sounds/ 안에 두어야 합니다 (설정 SOUND_A_FILE / SOUND_B_FILE)')
+            return self._fail('소리 파일은 tankgirl/sounds/ 안에 두어야 합니다 (설정 SOUND_A_FILE / SOUND_B_FILE)')
         if not path.is_file():
             return self._fail('소리 파일이 없습니다: %s (설정 SOUND_A_FILE / SOUND_B_FILE)' % path)
         try:
@@ -134,7 +134,7 @@ class Stimulus:
             return self.kind is not None
 
     def close(self):
-        '''종료할 때. gpiozero 핀 해제(ar.py closePinFactory)보다 먼저 부릅니다.'''
+        '''종료할 때. gpiozero 핀 해제(tankgirl.py closePinFactory)보다 먼저 부릅니다.'''
         self.stop()
         if self.led is not None:
             self.led.close()

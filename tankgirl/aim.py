@@ -3,7 +3,7 @@
 # <aim.py>  서보 조준 (IF-08, 규칙 AIM-02 ~ AIM-06)
 #
 # 서보 1 = 위아래(tilt), 서보 2 = 좌우(pan). 각도는 도(0~180).
-# 서보 핀은 ar.py 가 잡고 있으므로 이 모듈은 각도만 계산하고, 실제 이동은 ar.py 가 넘긴 함수로 합니다.
+# 서보 핀은 tankgirl.py 가 잡고 있으므로 이 모듈은 각도만 계산하고, 실제 이동은 tankgirl.py 가 넘긴 함수로 합니다.
 #
 # 자체 점검: python3 aim.py  (서보 없이 각도 계산만 확인)
 #
@@ -34,7 +34,7 @@ def computeAim(box, current, s):
     if s['AIM_CAMERA_ON_SERVO']:
         targetTilt, targetPan = tilt + dTilt, pan + dPan  # 돌릴수록 대상이 가운데로 옴
     else:
-        targetTilt, targetPan = s['SERVO_CENTER'] + dTilt, s['SERVO_CENTER'] + dPan  # 화면 위치 = 방향
+        targetTilt, targetPan = s['SERVO_CENTER'] + dTilt, s['PAN_CENTER'] + dPan  # 화면 위치 = 방향
     targetTilt = clamp(targetTilt, s['AIM_TILT_MIN'], s['AIM_TILT_MAX'])
     targetPan = clamp(targetPan, s['AIM_PAN_MIN'], s['AIM_PAN_MAX'])
     step = s['AIM_MAX_STEP_DEG']
@@ -53,7 +53,7 @@ def largestBox(boxes):
 class Aimer:
     '''
     getAngles() → 지금 (tilt, pan), move(tilt, pan) → 서보 이동, hold() → 그 자리에서 힘 풀기.
-    세 함수는 ar.py 가 서보 코드로 만들어 넘깁니다.
+    세 함수는 tankgirl.py 가 서보 코드로 만들어 넘깁니다.
     '''
     def __init__(self, getAngles, move, hold):
         self.getAngles = getAngles
@@ -84,7 +84,7 @@ class Aimer:
         return target
 
     def aimCenter(self, s):
-        return self.moveTo(s['SERVO_CENTER'], s['SERVO_CENTER'], s)
+        return self.moveTo(s['SERVO_CENTER'], s['PAN_CENTER'], s)
 
     def aimHold(self):
         '''매번 보냅니다. 사람이 보이는 동안 다른 곳(수동 키 등)에서 다시 움직인 서보도 프레임마다 멈춰야 하므로.'''
@@ -92,25 +92,25 @@ class Aimer:
 
 if __name__ == '__main__':
     import settings
-    s = settings.defaults()                                  # 카메라 고정, 중앙 90, 범위 tilt 60~120
-    assert computeAim((300, 220, 340, 260), (90, 90), s) == (90, 90)        # 가운데 → 그대로
-    assert computeAim((600, 220, 640, 260), (90, 90), s) == (90, 80)        # 오른쪽 끝 → 한 번에 10도만
-    assert computeAim((600, 220, 640, 260), (90, 80), s) == (90, 70)        # 다음 번에 또 10도
-    assert computeAim((600, 220, 640, 260), (90, 66), s) == (90, 65)        # 목표(약 65도)에서 멈춤
-    assert computeAim((300, 0, 340, 20), (90, 90), dict(s, AIM_MAX_STEP_DEG=90)) == (110, 90)  # 위 → 범위 안
-    assert computeAim((300, 0, 340, 20), (120, 90), dict(s, CAM_VFOV_DEG=180)) == (120, 90)    # 최대 120에서 자름
-    assert computeAim((600, 220, 640, 260), (90, 90), dict(s, SERVO_LEFT=-1)) == (90, 100)     # 방향 반대
+    s = dict(settings.defaults(), SERVO_CENTER=90)                                  # 카메라 고정, 정면 위아래 90·좌우 180, 범위 tilt 60~120, pan 90~270
+    assert computeAim((300, 220, 340, 260), (90, 180), s) == (90, 180)        # 가운데 → 그대로
+    assert computeAim((600, 220, 640, 260), (90, 180), s) == (90, 170)        # 오른쪽 끝 → 한 번에 10도만
+    assert computeAim((600, 220, 640, 260), (90, 170), s) == (90, 160)        # 다음 번에 또 10도
+    assert computeAim((600, 220, 640, 260), (90, 156), s) == (90, 155)        # 목표(약 155도)에서 멈춤
+    assert computeAim((300, 0, 340, 20), (90, 180), dict(s, AIM_MAX_STEP_DEG=90)) == (110, 180)  # 위 → 범위 안
+    assert computeAim((300, 0, 340, 20), (120, 180), dict(s, CAM_VFOV_DEG=180)) == (120, 180)    # 최대 120에서 자름
+    assert computeAim((600, 220, 640, 260), (90, 180), dict(s, SERVO_LEFT=-1)) == (90, 190)     # 방향 반대
     cam = dict(s, AIM_CAMERA_ON_SERVO=True)
-    assert computeAim((330, 230, 350, 250), (90, 50), cam) == (90, 50)      # 데드밴드 안 → 그대로
-    assert computeAim((600, 220, 640, 260), (90, 50), cam) == (90, 40)      # 지금 각도 기준으로 더 돌림
+    assert computeAim((330, 230, 350, 250), (90, 140), cam) == (90, 140)      # 데드밴드 안 → 그대로
+    assert computeAim((600, 220, 640, 260), (90, 140), cam) == (90, 130)      # 지금 각도 기준으로 더 돌림
     assert largestBox([(0, 0, 10, 10, 'a'), (0, 0, 20, 20, 'b')])[4] == 'b' and largestBox([]) is None
     sent = []
-    a = Aimer(lambda: (90, 90), lambda t, p: sent.append((t, p)), lambda: sent.append('hold'))
+    a = Aimer(lambda: (90, 180), lambda t, p: sent.append((t, p)), lambda: sent.append('hold'))
     a.aimAt((600, 220, 640, 260), s, now=100.0)
     a.aimAt((600, 220, 640, 260), s, now=100.1)               # 간격 0.3초 안 → 안 보냄
     a.pause(5, now=100.0)
     a.aimAt((600, 220, 640, 260), s, now=101.0)               # 수동 쉬는 시간 → 안 보냄
     a.aimHold(); a.aimHold()                                  # 부를 때마다 보냄 (사람이 있는 동안 계속 멈춤)
-    assert sent == [(90, 80), 'hold', 'hold'], sent
-    assert a.moveTo(10, 200, s) == (60, 180)                  # 직접 지정도 범위로 자름
+    assert sent == [(90, 170), 'hold', 'hold'], sent
+    assert a.moveTo(10, 300, s) == (60, 270)                  # 직접 지정도 범위로 자름
     print('aim 자체 점검 통과')

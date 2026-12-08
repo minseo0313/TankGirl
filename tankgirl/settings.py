@@ -3,8 +3,8 @@
 # <settings.py>  실험으로 바꾸는 설정값 한 곳
 #
 # 기본값은 docs/business-rules/parameters.md 의 초기값입니다.
-# settings_gui.py 가 runtime/settings.json 에 저장하면, 실행 중인 ar.py 가 프레임마다 확인해 바로 반영합니다.
-# runtime/ 은 실험 기록이라 git 에 넣지 않습니다 (.gitignore 의 aicar/*/).
+# settings_gui.py 가 runtime/settings.json 에 저장하면, 실행 중인 tankgirl.py 가 프레임마다 확인해 바로 반영합니다.
+# runtime/ 은 실험 기록이라 git 에 넣지 않습니다 (.gitignore 의 tankgirl/runtime/).
 #
 # 자체 점검: python3 settings.py
 #
@@ -25,7 +25,7 @@ def P(key, default, group, label, lo=None, hi=None, choices=None, rule='', resta
       adv=False, names=None):
     '''설정 항목 하나.
     lo~hi 숫자 범위, choices 고를 수 있는 값, names 는 choices 를 GUI 에 보여 줄 이름 (예: 1 → '그대로'),
-    restart 는 ar.py 재시작이 필요한 항목, origin 은 원본 aicar 에 처음부터 있던 값 (GUI 에 ★ 표시),
+    restart 는 tankgirl.py 재시작이 필요한 항목, origin 은 원본 aicar 에 처음부터 있던 값 (GUI 에 ★ 표시),
     adv 는 거의 안 바꾸는 값 (GUI 에서 "고급 설정 보기"를 켜야 보임).'''
     return {'key': key, 'default': default, 'group': group, 'label': label, 'lo': lo, 'hi': hi,
             'choices': choices, 'names': names, 'rule': rule, 'restart': restart, 'origin': origin, 'adv': adv}
@@ -53,11 +53,12 @@ SCHEMA = [
     P('SCAN_ON', True, '서보 조준', '카메라 서보 돌리기 (켬: 바퀴가 도는 동안 범위 끝에서 끝까지 왕복 / 끔: 정면 고정)', rule='AIM-01'),
     P('SCAN_DEG_PER_SEC', 1.0, '서보 조준', '서보 계속 돌리기 속도 (도/초, 1 = 가장 느림)', 1.0, 60.0, rule='AIM-01'),
     P('SERVO_STEP', 10, '서보 조준', '키보드 한 번 누를 때 각도', 1, 90, rule='AIM-01', adv=True),
-    P('SERVO_CENTER', 90, '서보 조준', '정면 각도 (도)', 0, 180, rule='AIM-05', adv=True),
+    P('SERVO_CENTER', 100, '서보 조준', '위아래 정면 각도 (도)', 0, 180, rule='AIM-05', adv=True),
+    P('PAN_CENTER', 180, '서보 조준', '좌우 정면 각도 (도, 서보 2는 90~270도)', 90, 270, rule='AIM-05', adv=True),
     P('AIM_TILT_MIN', 60, '서보 조준', '위아래 최소 각도 (차체에 안 닿게)', 0, 180, rule='AIM-03', adv=True),
     P('AIM_TILT_MAX', 120, '서보 조준', '위아래 최대 각도 (차체에 안 닿게)', 0, 180, rule='AIM-03', adv=True),
-    P('AIM_PAN_MIN', 0, '서보 조준', '좌우 최소 각도', 0, 180, rule='AIM-03', adv=True),
-    P('AIM_PAN_MAX', 180, '서보 조준', '좌우 최대 각도', 0, 180, rule='AIM-03', adv=True),
+    P('AIM_PAN_MIN', 90, '서보 조준', '좌우 최소 각도', 90, 270, rule='AIM-03', adv=True),
+    P('AIM_PAN_MAX', 270, '서보 조준', '좌우 최대 각도', 90, 270, rule='AIM-03', adv=True),
     P('CAM_HFOV_DEG', 53.5, '서보 조준', '카메라 가로 화각 (도, 실측값)', 10.0, 180.0, rule='AIM-02', adv=True),
     P('CAM_VFOV_DEG', 41.4, '서보 조준', '카메라 세로 화각 (도, 실측값)', 10.0, 180.0, rule='AIM-02', adv=True),
     P('AIM_DEADBAND_PX', 40, '서보 조준', '떨림 방지: 가운데에서 이 픽셀 안이면 안 움직임', 0, 320, rule='AIM-02', adv=True),
@@ -65,14 +66,14 @@ SCHEMA = [
     P('SERVO_HOLD_SEC', 1.5, '서보 조준', '떨림 방지: 이동 뒤 힘 푸는 시간 (초)', 0.3, 5.0, rule='AIM-01', adv=True),
     P('MANUAL_OVERRIDE_SEC', 5.0, '서보 조준', '키보드 조작 뒤 자동 조준 쉬는 시간 (초)', 0.0, 60.0, rule='AIM-06', adv=True),
     P('STIMULUS_SEC', 3.0, '자극', '자극 시간 (초)', 0.5, 30.0, rule='STIM-02'),
-    P('SOUND_A_FILE', 'sounds/sound_a.wav', '자극', '음향 A 파일 (aicar/ 기준)', rule='STIM-01'),
-    P('SOUND_B_FILE', 'sounds/sound_b.wav', '자극', '음향 B 파일 (aicar/ 기준)', rule='STIM-01'),
+    P('SOUND_A_FILE', 'sounds/sound_a.wav', '자극', '음향 A 파일 (tankgirl/ 기준)', rule='STIM-01'),
+    P('SOUND_B_FILE', 'sounds/sound_b.wav', '자극', '음향 B 파일 (tankgirl/ 기준)', rule='STIM-01'),
     # 다른 장치, 시리얼 콘솔(14, 15), SPI, HAT EEPROM 핀을 피한 빈 핀만 허용
     P('LED_PIN', 0, '자극', '기피 LED 핀 (BCM)', choices=(0, 4, 16, 19, 22),
       names={0: '사용 안 함', 4: '4', 16: '16', 19: '19', 22: '22'}, rule='STIM-01'),
     P('SOUND_PLAYER', 'aplay', '자극', '소리 재생 프로그램', choices=('aplay', 'paplay', 'mpg123'), rule='STIM-02', adv=True),
     P('LED_BLINK_SEC', 0.2, '자극', 'LED 깜빡임 간격 (초)', 0.05, 2.0, rule='STIM-01', adv=True),
-    P('SPLIT_SCREEN', True, '화면', '화면 나누기: 왼쪽 카메라 창(ar.py), 오른쪽 설정 창', rule='', restart=True),
+    P('SPLIT_SCREEN', True, '화면', '화면 나누기: 왼쪽 카메라 창(tankgirl.py), 오른쪽 설정 창', rule='', restart=True),
     P('SPLIT_RATIO', 0.5, '화면', '화면 나누기에서 카메라 창이 차지하는 가로 비율', 0.3, 0.8, rule='', restart=True),
     P('EVENT_SERVER_ON', False, '기록', '원격 조회 서버 켜기', rule='LOG-02', restart=True),
     P('EVENT_SERVER_PORT', 8000, '기록', '원격 조회 서버 포트', 1024, 65535, rule='LOG-02', restart=True, adv=True),
@@ -116,7 +117,7 @@ def validate(values):
     for lo, hi in RANGE_PAIRS:
         if out[lo] >= out[hi]:
             raise ValueError('%s 는 %s 보다 작아야 합니다' % (BY_KEY[lo]['label'], BY_KEY[hi]['label']))
-    # ar.py 는 경적 거리 안에서만 정지 거리를 확인하므로, 정지 거리가 더 크면 정지가 늦어짐 (SAFE-01, SAFE-02)
+    # tankgirl.py 는 경적 거리 안에서만 정지 거리를 확인하므로, 정지 거리가 더 크면 정지가 늦어짐 (SAFE-01, SAFE-02)
     if out['STOP_DISTANCE'] >= out['HORN_DISTANCE']:
         raise ValueError('정지 거리는 경적 거리보다 작아야 합니다')
     return out
@@ -132,7 +133,7 @@ def sudoUser():
 
 def writeJsonAtomic(path, data):
     '''읽는 쪽이 반쯤 쓴 파일을 보지 않도록 임시 파일에 쓴 뒤 바꿔 넣습니다.
-    ar.py 는 sudo(root)로, settings_gui.py 는 일반 사용자로 실행하므로, root 가 쓴 폴더와 파일은
+    tankgirl.py 는 sudo(root)로, settings_gui.py 는 일반 사용자로 실행하므로, root 가 쓴 폴더와 파일은
     원래 사용자 소유로 돌려 둡니다 (안 그러면 GUI 가 status.json 을 못 읽고 control.json 을 못 씀).'''
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -185,7 +186,7 @@ def save(values, path=SETTINGS_FILE):
     return v
 
 class Watcher:
-    '''설정 파일이 바뀌었는지 RELOAD_CHECK_SEC 마다 확인합니다. ar.py 메인 루프에서 프레임마다 poll().'''
+    '''설정 파일이 바뀌었는지 RELOAD_CHECK_SEC 마다 확인합니다. tankgirl.py 메인 루프에서 프레임마다 poll().'''
     def __init__(self, path=SETTINGS_FILE):
         self.path = Path(path)
         self.mtime = self._mtime()

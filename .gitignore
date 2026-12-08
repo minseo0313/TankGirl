@@ -24,3 +24,9 @@ Thumbs.db
 # YOLO 모델 파일과 벤치마크 결과 (모델 받는 곳은 yolo/models/README.md)
 yolo/models/*/
 yolo/benchmark/results/
+
+# tankgirl 모델 파일 (탐지: detect_models.zip 을 tankgirl/models/detection/ 에 풀어 씀)
+tankgirl/models/detection/*_ncnn_model/
+tankgirl/models/detection/datasets/
+tankgirl/models/detection/runs/
+tankgirl/runtime/
