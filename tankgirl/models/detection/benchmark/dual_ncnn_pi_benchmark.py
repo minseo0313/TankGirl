@@ -11,12 +11,14 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+ANIMALS = ('water_deer', 'wild_boar', 'pheasant')   # 4클래스 동물 모델의 동물 클래스 (0 person 제외)
+
 
 def parse_args():
-    yolo_dir = Path(__file__).resolve().parents[1]  # 저장소의 yolo/ 폴더
+    yolo_dir = Path(__file__).resolve().parents[1]  # tankgirl/models/detection/ (라즈베리파이 NCNN 모델 폴더가 여기에 있음)
     p = argparse.ArgumentParser(description="Benchmark Person/Animal NCNN models on Raspberry Pi (no actuation).")
-    p.add_argument('--person-model', type=Path, default=yolo_dir/'models/person_yolo26n_ncnn_model')
-    p.add_argument('--animal-model', type=Path, default=yolo_dir/'models/animal_yolo26n_ncnn_model')
+    p.add_argument('--person-model', type=Path, default=yolo_dir/'person_yolo26n_ncnn_model')
+    p.add_argument('--animal-model', type=Path, default=yolo_dir/'animal_yolo26n_ncnn_model')
     p.add_argument('--source', choices=['camera', 'video', 'images'], default='camera')
     p.add_argument('--camera', type=int, default=0, help='OpenCV video capture index (USB/V4L2 camera)')
     p.add_argument('--video', type=Path, help='Video path if --source video')
@@ -95,8 +97,8 @@ def main():
     person_names = {int(k): str(v) for k, v in person_model.names.items()}
     animal_names = {int(k): str(v) for k, v in animal_model.names.items()}
     person_ids = [k for k,v in person_names.items() if v.strip().lower() == 'person']
-    animal_ids = [k for k,v in animal_names.items() if v.strip().lower() in ('roe_deer','wild_boar')]
-    if not person_ids or set(animal_names.values()).isdisjoint({'roe_deer','wild_boar'}):
+    animal_ids = [k for k,v in animal_names.items() if v.strip().lower() in ANIMALS]
+    if not person_ids or set(animal_names.values()).isdisjoint(ANIMALS):
         raise SystemExit(f'Unexpected model classes. person={person_names}; animal={animal_names}')
     print('Person classes:', person_ids, 'Animal classes:', animal_ids)
 
@@ -190,15 +192,13 @@ def main():
                     'animal_ms': round(a_ms,2) if a_ms is not None else '',
                     'total_infer_ms': round(infer_ms,2),
                     'person_count': p_counts.get('person',0),
-                    'roe_deer_count': a_counts.get('roe_deer',0),
-                    'wild_boar_count': a_counts.get('wild_boar',0),
+                    **{f'{a}_count': a_counts.get(a,0) for a in ANIMALS},
                     'temp_c': read_temp_c(),
                 })
                 if idx % 10 == 0 or idx == args.frames:
                     print(f'  {idx}/{args.frames}: total inference {infer_ms:.1f} ms; '
                           f'person={p_counts.get("person",0)}, '
-                          f'roe_deer={a_counts.get("roe_deer",0)}, '
-                          f'wild_boar={a_counts.get("wild_boar",0)}', flush=True)
+                          + ', '.join(f'{a}={a_counts.get(a,0)}' for a in ANIMALS), flush=True)
             stage_wall = time.perf_counter()-stage_start
             # Mean inference-only throughput is distinct from end-to-end throughput.
             mean_infer_ms = statistics.mean(elapsed_ms_list)
@@ -221,7 +221,7 @@ def main():
 
     with details_path.open('w', newline='', encoding='utf-8') as f:
         columns = ['mode','frame','capture_ms','person_ms','animal_ms','total_infer_ms',
-                   'person_count','roe_deer_count','wild_boar_count','temp_c']
+                   'person_count', *[f'{a}_count' for a in ANIMALS], 'temp_c']
         writer = csv.DictWriter(f, fieldnames=columns)
         writer.writeheader()
         writer.writerows(detailed)

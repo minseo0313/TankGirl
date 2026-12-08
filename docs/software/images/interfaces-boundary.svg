@@ -59,8 +59,8 @@
   <!-- label.py -->
   <rect class="box" x="220" y="430" width="148" height="76" rx="12"/>
   <text class="title " x="294" y="454" text-anchor="middle">label.py 라벨링</text>
-  <text class="note " x="294" y="473" text-anchor="middle">0 person 1 roe_deer</text>
-  <text class="note " x="294" y="492" text-anchor="middle">2 wild_boar</text>
+  <text class="note " x="294" y="473" text-anchor="middle">0 person 1 water_deer</text>
+  <text class="note " x="294" y="492" text-anchor="middle">2 wild_boar 3 pheasant</text>
   <path class="line arrow" d="M 114 506 V 550"/>
   <path class="line arrow" d="M 294 506 V 550"/>
   <text class="label" x="304" y="534" text-anchor="start">--zip</text>

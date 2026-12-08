@@ -1,7 +1,7 @@
 # 탐지 모델 (models/detection): 사람·고라니·멧돼지·꿩 탐지 (PC·Colab 학습)
 
 `tankgirl/models/detection/datasets/animals` 데이터셋으로 YOLO26n 을 학습하고, 결과 모델을 확인해서 Pi 에 올리기까지의 순서입니다.
-Pi 에서 사진을 찍고 라벨링하는 흐름은 [docs/software/YOLO.md](../../../docs/software/YOLO.md) 를 봅니다.
+Pi 에서 사진을 찍고 라벨링하는 흐름은 [tankgirl/README.md 3절](../../README.md) 을 봅니다.
 
 ```
 [PC]    tankgirl/models/detection/datasets/animals  → animals_dataset.zip
@@ -9,7 +9,7 @@ Pi 에서 사진을 찍고 라벨링하는 흐름은 [docs/software/YOLO.md](../
 [PC]    best.pt 를 runs/train/animal_detection/weights/ 에 두기
 [PC]    evaluate.py               → test 점수 (클래스별 recall)
 [PC]    detect.py                 → 웹캠으로 탐지 확인
-[PC]    yolo export ... ncnn      → Pi 용 NCNN 모델 → yolo/models/
+[PC]    yolo export ... ncnn      → Pi 용 NCNN 모델 → tankgirl/models/detection/
 ```
 
 | 파일·폴더 | 내용 |
@@ -144,9 +144,9 @@ python tankgirl\models\detection\inference\detect.py
 yolo export model="tankgirl\models\detection\runs\train\animal_detection\weights\best.pt" format=ncnn imgsz=640
 ```
 
-- 생긴 `best_ncnn_model/` 폴더를 새 이름으로 `yolo/models/` 아래에 둡니다 (예: `animal4_yolo26n_ncnn_model`).
-- 기존 `animal_yolo26n_ncnn_model` 은 `person / roe_deer / wild_boar` 3클래스입니다. 이 모델은 `person / water_deer / wild_boar / pheasant` 4클래스라 번호가 다릅니다. Pi 쪽 코드(`aicar/yolo_detect.py`, `aicar/label.py`, `yolo/train/data.yaml`)가 클래스 번호로 동작을 정한다면 함께 맞춥니다.
-- [yolo/models/README.md](../../../yolo/models/README.md) 표에 한 줄을 추가하고, 성능 칸에 test 클래스별 recall 과 Pi 벤치마크 결과([YOLO.md 5절](../../../docs/software/YOLO.md))를 적습니다.
+- 생긴 `best_ncnn_model/` 폴더 이름을 `animal_yolo26n_ncnn_model` 로 바꿔 라즈베리파이의 `~/tankgirl/models/detection/` 에 있는 같은 이름 폴더와 바꿉니다 (`lib/yolo_detect.py` 의 `ANIMAL_DIR`).
+- 클래스는 `person / water_deer / wild_boar / pheasant` 4개이고, `label.py` 의 `CLASSES` 와 같은 순서입니다.
+- Pi 추론 시간은 `benchmark/dual_ncnn_pi_benchmark.py` 로 잽니다 (`--source images --images <사진 폴더>`, 결과는 `benchmark/results/`).
 
 ## 6. 데이터셋 다시 만들기 (`data_tools/`)
 

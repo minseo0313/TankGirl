@@ -105,10 +105,8 @@ aicar/              원본 aicar 코드 (수정하지 않고 사용)
   event_log.py      이벤트 기록 (events/ 에 저장, git 제외)
   event_server.py   원격 조회 API (조회 전용)
   od.py             객체(동물·사람) 탐지
-yolo/               노루·멧돼지·사람 탐지 YOLO 학습·벤치마크 (docs/software/YOLO.md)
-  train/            주행 + 탐지 한 번에 학습하는 Colab 노트북(train_all.ipynb), data.yaml
-  benchmark/        Pi 추론 시간 측정
-  models/           모델 기록 README (모델 파일은 git 제외)
+tankgirl/           고친 실행 파일(tankgirl.py, autotank.py, gtank.py, label.py)과 모듈 (tankgirl/README.md)
+  models/detection/ YOLO 4클래스(person·water_deer·wild_boar·pheasant) 학습·평가·벤치마크
 assets/images/      README·문서용 이미지
 docs/               캡스톤 문서 (안내: docs/README.md)
   planning/         수행계획서
@@ -141,11 +139,9 @@ python3 dl.py wayA
 
 # 3. (Colab 학습 시) aicarA.ipynb 에 wayA.zip 업로드 → T4 GPU → 모두 실행
 #    → _wayA_model_check.pt 를 Pi 의 ~/Downloads 또는 aicar/wayA/ 에 복사
-#    주행 + 탐지를 함께 학습하려면 yolo/train/train_all.ipynb (docs/software/YOLO.md)
-#    → wayA_models.zip 을 aicar/ 에서 풀기 (wayA/ 에 .pt 와 YOLO 모델이 함께 놓임)
 
 # 4. 자율주행 - [G] 시작, [D] 거리센서, [O] YOLO 탐지 켜기·끄기, [9] 탐지 켜기, [0] 탐지 끄기, [Space] 정지, [X] 종료
-#    wayA/ 에 YOLO 모델이 있으면 탐지도 함께: 사람 → 정지, 노루·멧돼지 → 경적
+#    wayA/ 에 YOLO 모델이 있으면 탐지도 함께: 사람 → 정지, 고라니·멧돼지 → 경적
 python3 ar.py wayA
 
 # 5. 설정과 실험 창 - VNC 데스크톱에서 다른 터미널을 열어 실행 (ar.py 와 함께 켜 둠)
@@ -161,7 +157,7 @@ python3 od.py
 
 # 7. YOLO 라벨링과 학습 (자세한 순서는 docs/software/YOLO.md)
 python3 label.py          # gi.py 2번 모드로 찍은 yolo_raw/ 사진에 상자 그리기 (sudo 없이)
-python3 label.py --zip    # yolo_dataset.zip 생성 → Colab 에서 yolo/train/train_detect.ipynb 로 학습
+python3 label.py --zip    # yolo_dataset.zip 생성 → Colab 에서 tankgirl/models/detection/train_colab.ipynb 로 학습
 ```
 
 설정과 실험 창에서 바꾼 값은 `aicar/runtime/settings.json` 에 저장되고 git 에 올라가지 않습니다. 실험으로 찾은 좋은 값은 [parameters.md](docs/business-rules/parameters.md) 와 `aicar/settings.py` 기본값에 옮겨 적습니다. 주고받는 형식은 [인터페이스 명세 IF-12](docs/software/interfaces.md#if-12-설정-gui--arpy-후기반영) 참고.
@@ -172,7 +168,7 @@ python3 label.py --zip    # yolo_dataset.zip 생성 → Colab 에서 yolo/train/
 
 1. **Pi**: `python3 label.py` → `python3 label.py --zip` 으로 `~/aicar/yolo_dataset.zip` 생성
 2. **PC**: zip 가져오기 `scp pi@192.168.137.195:/home/pi/aicar/yolo_dataset.zip C:\AutoTank\`
-3. **Colab**: `yolo/train/train_detect.ipynb` 업로드 → 런타임 유형 **T4 GPU** 로 먼저 바꿈 → 연결된 뒤 파일 창에 zip 업로드 → 모두 실행 (Drive 연결은 결과 백업용이라 허용) → `detect_models.zip` 내려받기
+3. **Colab**: `tankgirl/models/detection/train_colab.ipynb` 업로드 → 런타임 유형 **T4 GPU** 로 먼저 바꿈 → 연결된 뒤 파일 창에 zip 업로드 → 모두 실행 (Drive 연결은 결과 백업용이라 허용) → `detect_models.zip` 내려받기
 4. **PC**: 모델과 코드 올리기
    ```powershell
    scp C:\AutoTank\detect_models.zip pi@192.168.137.195:/home/pi/aicar/

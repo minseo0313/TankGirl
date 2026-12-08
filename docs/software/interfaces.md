@@ -58,7 +58,7 @@
 | 항목 | 내용 |
 |------|------|
 | 보내는 쪽 | `aicar/gi.py` 모드 1 주행 이미지 (규칙 COL-01). 모드 2 객체 탐지 이미지는 원본 640×480을 `aicar/yolo_raw/<날짜>/`에 저장하고 `aicar/label.py`로 라벨링 |
-| 받는 쪽 | `aicar/dl.py`, `yolo/train/train_all.ipynb` 1부 (`aicarA.ipynb`와 같음) |
+| 받는 쪽 | `aicar/dl.py`, `aicar/aicarA.ipynb` |
 | 저장 위치 | `aicar/<프로젝트>/` |
 | 파일 이름 | `P0001__+12.png`: 시작 문자 1, 번호 4자리, 빈칸 2자리(`__`, 증강 라벨용, 예 `_R`), 부호, 조향각 2자리 |
 | 이미지 | 카메라 화면에서 `WIN_XL~WIN_XR`, `WIN_YU~WIN_YD` 영역을 잘라 200×66으로 줄이고, BGR → YUV, 3×3 가우시안 블러 |
@@ -96,22 +96,23 @@ aicar/<프로젝트>/
   _<프로젝트>_model_check.pt           ← IF-03
   person_yolo26n_ncnn_model/                 ← 사람 모델
     model.ncnn.param  model.ncnn.bin  metadata.yaml
-  animal_yolo26n_ncnn_model/                 ← 노루, 멧돼지 모델
+  animal_yolo26n_ncnn_model/                 ← 동물 모델 (4클래스)
     model.ncnn.param  model.ncnn.bin  metadata.yaml
 ```
 
 | 모델 | 폴더 이름 | 입력 크기 | 쓰는 클래스 | 학습 |
 |------|-----------|-----------|-------------|------|
 | 사람 | `person_yolo26n_ncnn_model` | 416 | `person` | COCO 사전학습 그대로 (변환만) |
-| 동물 | `animal_yolo26n_ncnn_model` | 640 | `wild_boar` (지금 시험용으로 멧돼지만. 노루는 `ANIMAL_NAMES`에 `roe_deer`를 다시 넣으면 씀) | 팀 데이터로 학습 |
+| 동물 | `animal_yolo26n_ncnn_model` | 640 | `tankgirl.py`는 시험용으로 `wild_boar`만, `autotank.py`는 `water_deer`, `wild_boar`, `pheasant` (`ANIMAL_NAMES`) | 팀 데이터로 학습 |
 
-클래스 번호와 이름 (`yolo/train/data.yaml`):
+클래스 번호와 이름 (`tankgirl/label.py`의 `CLASSES`, 학습 데이터셋 `data.yaml`):
 
 | 번호 | 이름 | 비고 |
 |:---:|------|------|
 | 0 | `person` | 동물 모델에도 있지만 쓰지 않음. 사람은 사람 모델로만 판단 |
-| 1 | `roe_deer` | 노루 |
+| 1 | `water_deer` | 고라니 |
 | 2 | `wild_boar` | 멧돼지 |
+| 3 | `pheasant` | 꿩 |
 
 지켜야 할 약속:
 - 라벨링 도구의 클래스 이름과 순서를 위 표와 똑같이 씁니다. `deer`, `boar`처럼 다르면 모델을 거부합니다.
@@ -122,9 +123,9 @@ aicar/<프로젝트>/
 
 | 바꾸는 것 | 고칠 곳 |
 |-----------|---------|
-| 클래스 추가, 이름 변경 | `yolo/train/data.yaml`, `train_all.ipynb` 2부 `names`, `aicar/yolo_detect.py` `ANIMAL_NAMES`, 규칙 README 5절 "목표 동물" |
-| 입력 크기 | `train_all.ipynb` `ANIMAL_IMGSZ`, `PERSON_IMGSZ`와 `aicar/yolo_detect.py` 같은 이름 상수 |
-| 폴더 이름 | `train_all.ipynb` 3부, `aicar/yolo_detect.py` `PERSON_DIR`, `ANIMAL_DIR`, `yolo/models/README.md` |
+| 클래스 추가, 이름 변경 | 데이터셋 `data.yaml`, `tankgirl/label.py` `CLASSES`·`COLORS`, `tankgirl/autotank.py`·`lib/yolo_detect.py` `ANIMAL_NAMES`, 규칙 README 5절 "목표 동물" |
+| 입력 크기 | NCNN 변환 명령의 `imgsz`(`tankgirl/models/detection/README.md` 5절)와 `tankgirl/lib/yolo_detect.py` `ANIMAL_IMGSZ`, `PERSON_IMGSZ` |
+| 폴더 이름 | `tankgirl/lib/yolo_detect.py` `PERSON_DIR`, `ANIMAL_DIR`, `tankgirl/models/detection/README.md` 5절 |
 | 두 모델을 하나로 합침 | `aicar/yolo_detect.py` `Detector` 전체, 이 표 |
 
 ## IF-05 ar.py ↔ 탐지 모듈 `[후기반영]`
@@ -144,11 +145,11 @@ aicar/<프로젝트>/
 | 값 | 형식 | 뜻 |
 |----|------|----|
 | 사람 있음 | `bool` | 마지막 사람 탐지에서 `DETECT_HOLD_SEC` 안이면 `True` |
-| 동물 있음 | `bool` | 마지막 노루, 멧돼지 탐지에서 `DETECT_HOLD_SEC` 안이면 `True` |
+| 동물 있음 | `bool` | 마지막 고라니, 멧돼지 탐지에서 `DETECT_HOLD_SEC` 안이면 `True` |
 | 박스 목록 | `[(x1, y1, x2, y2, 이름, 신뢰도), ...]` | 가장 최근 탐지 1회의 결과. 좌표는 IF-01 카메라 화면(640×480) 기준 정수, 신뢰도는 0~1 실수, `DETECT_CONF` 이상만 들어 있음 |
 | 탐지 시간 | `int` (mS) | 가장 최근 탐지 1회(두 모델 합계)에 걸린 시간 |
 
-예: `(True, True, [(410, 60, 520, 210, 'roe_deer', 0.83), (100, 40, 200, 400, 'person', 0.91)], 640)`
+예: `(True, True, [(410, 60, 520, 210, 'water_deer', 0.83), (100, 40, 200, 400, 'person', 0.91)], 640)`
 
 - ar.py 화면에 그릴 때는 왼쪽 메시지 상자 때문에 x에 80을 더합니다. 판단에는 더하지 않은 원래 좌표를 씁니다.
 - `[미반영]` 규칙 SAFE-06, SAFE-08을 구현하려면 "가장 최근 탐지 결과의 시각"도 `state()`로 내보내야 합니다. 지금은 시간이 지나면 "사람 없음"과 "결과 없음"을 구분할 수 없습니다.
@@ -227,7 +228,7 @@ Pi 본체 전압만 봅니다. 서보 전원선이 빠진 것은 알 수 없습�
 한 줄 예:
 
 ```json
-{"id": "20261123-0007", "time": "2026-11-23T14:05:12", "zone": 2, "species": "roe_deer",
+{"id": "20261123-0007", "time": "2026-11-23T14:05:12", "zone": 2, "species": "water_deer",
  "max_conf": 0.83, "person": false, "stimuli": ["sound_a"], "responses": 1,
  "reobserve_sec": 5.0, "result": "left", "photo": "20261123/20261123-0007.jpg"}
 ```
