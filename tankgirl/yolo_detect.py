@@ -26,6 +26,7 @@ DETECT_HOLD_SEC = 1.0                   # 마지막 탐지 후 이 시간 동안
 # shortcut: 시험을 위해 우선 클래스 2번(wild_boar, 멧돼지)만 동물로 탐지. 고라니·꿩도 쓰려면 'water_deer', 'pheasant' 를 넣기
 ANIMAL_NAMES = ('wild_boar',)
 # shortcut: 시험을 위해 사람 모델을 끔 → 사람을 봐도 차가 서지 않음(SAFE-03, SAFE-06 꺼짐). 사람 근처에서 주행하기 전에 True 로
+# 꺼져 있으면 동물 모델의 person 클래스로 사람 상자만 화면에 그리고, 정지·자극 판단(lastPerson)에는 쓰지 않습니다.
 PERSON_ON = False
 
 def hasModels(modelDir):
@@ -43,11 +44,14 @@ class Detector:
         self.animal = YOLO(os.path.join(modelDir, ANIMAL_DIR), task='detect')
         self.personIds = [k for k, v in self.person.names.items() if v == 'person'] if PERSON_ON else []
         self.animalIds = [k for k, v in self.animal.names.items() if v in ANIMAL_NAMES]
+        # 사람 모델이 꺼지면 동물 모델의 person 도 함께 찾아 상자만 그림 (표시 전용)
+        self.animalBoxIds = self.animalIds + ([] if PERSON_ON else
+                                              [k for k, v in self.animal.names.items() if v == 'person'])
         if (PERSON_ON and not self.personIds) or not self.animalIds:
             raise ValueError('모델 클래스가 예상과 다릅니다. person=%s animal=%s'
                              % (self.person and self.person.names, self.animal.names))
         if not PERSON_ON:
-            print('[탐지] 사람 모델 꺼짐 (yolo_detect.py PERSON_ON) → 멧돼지만 탐지, 사람을 봐도 서지 않습니다')
+            print('[탐지] 사람 모델 꺼짐 (yolo_detect.py PERSON_ON) → 사람은 상자만 그리고, 사람을 봐도 서지 않습니다')
         self.lock = threading.Lock()
         self.ready = threading.Event()     # 새 화면이 오면 깨움. 탐지가 꺼져 화면이 안 오면 스레드는 잠든 채 CPU 를 안 씀
         self.conf = DETECT_CONF            # tankgirl.py 가 설정(settings.py)이 바뀌면 다시 넣습니다
@@ -89,12 +93,12 @@ class Detector:
                     continue
                 t0 = time.time()
                 boxes = ((self._predict(self.person, frame, self.personIds, PERSON_IMGSZ) if self.person else [])
-                         +self._predict(self.animal, frame, self.animalIds, ANIMAL_IMGSZ))
+                         +self._predict(self.animal, frame, self.animalBoxIds, ANIMAL_IMGSZ))
                 now = time.time()
                 with self.lock:
                     self.boxes = boxes
                     self.inferMs = int((now - t0) * 1000)
-                    if any(b[4] == 'person' for b in boxes): self.lastPerson = now
+                    if self.person and any(b[4] == 'person' for b in boxes): self.lastPerson = now   # 사람 모델이 꺼지면 표시만
                     if any(b[4] in ANIMAL_NAMES for b in boxes): self.lastAnimal = now
                 time.sleep(max(0.0, DETECT_MIN_GAP_SEC - (now - t0)))
         except Exception as e:             # 스레드 밖으로는 전달되지 않으므로 원인을 남기고 알립니다
