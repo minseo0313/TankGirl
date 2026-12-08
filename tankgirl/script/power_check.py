@@ -20,11 +20,17 @@ POWER_FLAGS = [
 POWER_HINT = ('            → 서보모터를 Raspberry Pi 5V 대신 외부 5V 전원(GND 공통)으로 연결하거나 '
               '충분한 용량(5V 3A 이상)의 전원을 사용하세요.')
 
+THROTTLED_FILE = '/sys/devices/platform/soc/soc:firmware/get_throttled'   # vcgencmd get_throttled 와 같은 값 (16진수)
 _NOT_CHECKED = object()        # 아직 한 번도 확인하지 않은 상태
 _lastFlags = _NOT_CHECKED      # 마지막으로 출력한 상태 (같은 상태는 반복 출력하지 않음)
 
 def readThrottled():
     '''get_throttled 값을 정수로 반환합니다. 읽을 수 없으면 None 을 반환합니다.'''
+    try:   # 파일 읽기가 먼저: 주행 루프에서 부르므로 vcgencmd 프로세스를 띄워 기다리지 않음
+        with open(THROTTLED_FILE, encoding='utf-8') as f:
+            return int(f.read().strip(), 16)
+    except (OSError, ValueError):
+        pass
     try:
         out = subprocess.run(['vcgencmd', 'get_throttled'], capture_output=True,
                              text=True, timeout=1).stdout          # 예: throttled=0x50005

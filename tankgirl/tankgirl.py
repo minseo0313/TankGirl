@@ -21,7 +21,7 @@
 # [Right]: 제자리 우회전
 # [Down]: 후진
 # K: 카메라 서보 계속 돌리기를 켜거나 끕니다 (시작할 때는 가만히 있음, 설정 SCAN_ON 이 켜져 있어야 함).
-# O: YOLO 동물·사람 탐지를 켜거나 끕니다 (<프로젝트>/ 안에 탐지 모델이 있을 때). 9: 탐지 켜기, 0: 탐지 끄기.
+# O, 0: YOLO 동물·사람 탐지를 켜거나 끕니다 (models/detection/ 안에 탐지 모델이 있을 때).
 #        사람이 보이면 정지(적색 신호와 같음), 사람 없이 동물만 보이면 정지하고 경적 한 번과 전조등.
 #        보이지 않게 되면 원래대로 주행합니다. 카메라 서보는 설정 SCAN_ON 이면 바퀴가 도는 동안만
 #        위아래·좌우로 돌고(바퀴가 멈추면 그 자리에서 멈춤), SCAN_ON 을 끄면 정면(SERVO_CENTER)에 고정합니다.
@@ -55,7 +55,6 @@ ANGLE_GAIN = 0.8                      # 0.7, 0.8, 0.9, 1.0, 1.1  조향각 이�
 downLoads = 'Downloads'               # 디폴트 Down Load 폴더
 #--------------------------------------------------------------------------------------------
 imageDir = ''                         # 기본 디렉토리 이름
-modelName = '_model_check.pt'         # 모델 파일 
 model = None                          # 딥러닝 모델
 modelFile = None                      # 딥러닝 생성 모델 파일 이름
 MODEL_FILE = False                    # 딥러닝 모델 파일
@@ -64,7 +63,6 @@ lightCar = ' '                        # 자동차 종류(램프 동작)
 #--------------------------------------------------------------------------------------------
 RED     =   0,  0,255                 # Red
 GREEN   =   0,255,  0                 # Green
-BLUE    = 255,  0,  0                 # Blue
 MAGENTA = 255,  0,255                 # Magenta(Pink)
 CYAN    = 255,255,  0                 # CYAN(Sky Blue)
 YELLOW  =   0,255,255                 # Yellow
@@ -102,6 +100,7 @@ from script.power_check import checkPower  # Raspberry Pi 전압 부족 경고 (
 warnings.filterwarnings('ignore', message='To reduce servo jitter')
 import torch                          # Pytorch
 import torch.nn as nn                 # Torch CNN
+torch.set_num_threads(2)              # 조향 CNN 은 2코어만: 나머지는 YOLO 탐지 스레드(NCNN)와 카메라·화면이 씀
 # Traffic Signal Parameter ------------------------------------------------------------------
 TSWIN_XL = 0                                # [0]
 TSWIN_XR = 639                              # [1]
@@ -120,23 +119,13 @@ HSV_valueRED = 50                           # [13] 0~255 이며 작은수에서 
 THRESH_GREEN = 50                           # [14] 0~255 이며 큰 수에서 세로가 높아 진다. OL:7
 THRESH_RED = 50                             # [15] 0~255 이며 큰 수에서 세로가 높아 진다. OL:6
 # Green -------------------------------------------------------------------------------------
-lineLeadGREENX = 0                          # 시작(Lead) 라인과 외곽 원 교차 X 좌표
-lineLeadGREENY = 0                          # 시작(Lead) 라인과 외곽 원 교차 Y 좌표
-lineTailGREENX = 0                          # 종료(Tail) 라인과 외곽 원 교차 X 좌표
-lineTailGREENY = 0                          # 종료(Tail) 라인과 외곽 원 교차 Y 좌표
 HSV_hueLeadGREEN = int(lineLeadAngGREEN/2)  # HSV 색상 좌표계에서 시작(Lead) 라인 각도(/180)
 HSV_hueTailGREEN = int(lineTailAngGREEN/2)  # HSV 색상 좌표계에서 종료(Tail) 라인 각도(/180)
 HSV_saturationGREEN = saturationHalfGREEN*2 # HSV 색상 좌표계에서 Saturation(/256)
-centerHueGREEN = 60
 # Red ----------------------------------------------------------------------------------------
-lineLeadREDX = 0                            # 시작(Lead) 라인과 외곽 원 교차 X 좌표
-lineLeadREDY = 0                            # 시작(Lead) 라인과 외곽 원 교차 Y 좌표
-lineTailREDX = 0                            # 종료(Tail) 라인과 외곽 원 교차 X 좌표
-lineTailREDY = 0                            # 종료(Tail) 라인과 외곽 원 교차 Y 좌표
 HSV_hueLeadRED = int(lineLeadAngRED/2)      # HSV 색상 좌표계에서 시작(Lead) 라인 각도(/180)
 HSV_hueTailRED = int(lineTailAngRED/2)      # HSV 색상 좌표계에서 종료(Tail) 라인 각도(/180)
 HSV_saturationRED = saturationHalfRED*2     # HSV 색상 좌표계에서 Saturation(/256)
-centerHueRED = 0
 #--------------------------------------------------------------------------------------------
 # 차선 감지 영역 
 WIN_XL = 0                            # [0] 제어 윈도우 왼쪽 X 값
@@ -194,6 +183,7 @@ MOTOR_L = motorInit(MOTOR_L_PWM, '왼쪽 모터')
 MOTOR_R = motorInit(MOTOR_R_PWM, '오른쪽 모터')
 #--------------------------------------------------------------------------------------------
 tof = VL53L0X.VL53L0X()               # 거리 감지 센서 객체 설정
+tofOn = False                         # 거리 센서 측정 중 ([D] 키). 오류·Ctrl+C 종료에도 cleanup() 이 끔
 # ==============================
 # 서보모터 초기화
 # ==============================
@@ -204,6 +194,9 @@ SERVO2_MIN = 90         # 서보모터 2(좌우)만 90~270도로 씁니다
 SERVO2_MAX = 270
 SERVO2_CENTER = 180     # 서보모터 2 기준 각도 (설정 PAN_CENTER 와 같게)
 SERVO_STEP = 10         # "10도" 키 1회 회전량 (도)
+ARROW_PWM = {82: (80, 80), 84: (-70, -70), 81: (-70, 70), 83: (70, -70)}   # 방향키 ↑ ↓ ← → 의 (왼쪽, 오른쪽) 모터 PWM
+SERVO1_KEYS = ((ord('1'), 0xB1), (ord('2'), 0xB2))   # 서보 1 왼쪽·오른쪽 계속 (숫자열, 숫자 키패드)
+SERVO2_KEYS = ((ord('q'),), (ord('w'),))             # 서보 2 왼쪽·오른쪽 계속
 SERVO_SWEEP_STEP = 2    # "계속" 키를 누른 뒤 화면 1장(루프 1회)마다 움직이는 각도 (약 1초에 60도)
 SERVO_LEFT = 1          # 왼쪽 = 각도 증가. 실제로 왼쪽·오른쪽이 반대로 돌면 -1 로 바꾸세요.
 # 이동 후 이 시간이 지나면 신호를 끊어 힘을 풉니다. 신호를 계속 주면 서보가 위치를 못 잡고 버티며 떨기 때문입니다.
@@ -454,6 +447,19 @@ def setFullScreen(on):
 
 setFullScreen(not SETTINGS['SPLIT_SCREEN'])   # 시작은 설정대로 (화면 나누기면 작은 창)
 
+displayBuf = None                     # 표시 크기로 늘린 화면. 크기가 바뀔 때만 새로 만듦 (매 프레임 수 MB 할당 방지)
+
+def showView():
+    '''viewWin(800x480)을 표시 크기(DISPLAY_X, DISPLAY_Y)로 늘려 'Out' 창에 띄웁니다.'''
+    global displayBuf
+    if (DISPLAY_X, DISPLAY_Y) == (viewWin.shape[1], viewWin.shape[0]):
+        cv.imshow('Out', viewWin)
+        return
+    if displayBuf is None or displayBuf.shape[:2] != (DISPLAY_Y, DISPLAY_X):
+        displayBuf = np.empty((DISPLAY_Y, DISPLAY_X, 3), np.uint8)
+    cv.resize(viewWin, (DISPLAY_X, DISPLAY_Y), dst=displayBuf)
+    cv.imshow('Out', displayBuf)
+
 #--------------------------------------------------------------------------------------------
 # CSI 카메라는 libcamera 기반이라 cv.VideoCapture(V4L)로는 영상이 None 으로 온다
 CAMERA_STALE_SEC = 1.0    # 이 시간 동안 새 영상이 없으면 "카메라 없음"으로 보고 자율주행을 멈춤
@@ -468,7 +474,9 @@ class CameraReader:
         self.time = 0.0
         self.error = ''
         self.lock = threading.Lock()
-        threading.Thread(target=self._run, daemon=True).start()
+        self.running = True
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
 
     def _open(self):
         cam = Picamera2()
@@ -483,7 +491,7 @@ class CameraReader:
 
     def _run(self):
         # shortcut: capture_array 가 응답 없이 멈추면(케이블 접촉 불량) 이 스레드도 멈춰 화면만 "NO CAMERA". 그때는 tankgirl.py 재시작
-        while True:
+        while self.running:
             try:
                 if self.camera is None:
                     self.camera = self._open()
@@ -501,11 +509,19 @@ class CameraReader:
                 self.error = msg
                 self.close()
                 time.sleep(CAMERA_RETRY_SEC)
+        self.close()                       # stop() 뒤 스레드가 연 카메라도 반납
 
     def latest(self):
-        '''최근 CAMERA_STALE_SEC 안의 영상, 없으면 None.'''
+        '''(영상 시각, 최근 CAMERA_STALE_SEC 안의 영상 또는 None). 시각과 영상을 함께 읽어 같은 화면을 두 번 처리하지 않음.'''
         with self.lock:
-            return self.frame if time.time() - self.time < CAMERA_STALE_SEC else None
+            return self.time, (self.frame if time.time() - self.time < CAMERA_STALE_SEC else None)
+
+    def stop(self):
+        '''종료할 때: 읽기 스레드를 멈춘 뒤 카메라를 닫습니다 (읽는 중에 닫지 않게).'''
+        self.running = False
+        self.thread.join(timeout=1.0)
+        if not self.thread.is_alive():     # 읽기가 1초 넘게 멈춰 있으면 닫지 않음: 스레드가 끝나면서 직접 닫음
+            self.close()
 
     def close(self):
         cam, self.camera = self.camera, None
@@ -516,8 +532,9 @@ class CameraReader:
                 print('[카메라 오류] 닫기 실패: %s: %s' % (type(e).__name__, e))
 
 camera = CameraReader()               # 종료 처리 cleanup() 에서 닫음
-#--------------------------------------------------------------------------------------------
-fileList = []             # os.listdir(dataDir)  # 데이터 디렉토리 내의 이미지 파일 이름을 리스트로 반환
+NO_CAMERA_FRAME = np.zeros((480, 640, 3), np.uint8)   # 카메라가 없을 때 대신 보여 줄 화면 (한 번만 만듦)
+cv.putText(NO_CAMERA_FRAME, 'NO CAMERA', (200, 240), cv.FONT_HERSHEY_COMPLEX_SMALL, 2, RED, 2)
+cv.putText(NO_CAMERA_FRAME, 'check cable / reconnecting', (150, 280), cv.FONT_HERSHEY_COMPLEX_SMALL, 1, WHITE)
 #--------------------------------------------------------------------------------------------
 class NvidiaModel(nn.Module):
     def __init__(self):
@@ -602,11 +619,22 @@ def servoSet(servo, name, angle, label):
     if label: print('[서보] %s %s' % (name, label))
     return True
 
+servoTimerLock = threading.Lock()     # 타이머가 신호를 끊는 순간과 새 명령이 겹치지 않게
+
 def servoCancelTimer(name):
-    '''진행 중인 "신호 끊기" 타이머를 취소합니다.'''
-    if servoTimer[name] is not None:
-        servoTimer[name].cancel()
-        servoTimer[name] = None
+    '''진행 중인 "신호 끊기" 타이머를 취소합니다. 이미 실행 중인 타이머는 끝날 때까지 기다리므로,
+    이 함수 뒤에 보내는 각도를 타이머가 덮어쓰지 않습니다.'''
+    with servoTimerLock:
+        if servoTimer[name] is not None:
+            servoTimer[name].cancel()
+            servoTimer[name] = None
+
+def servoReleaseIfCurrent(servo, name, timer):
+    '''SERVO_HOLD_SEC 뒤 신호를 끊습니다. 그사이 새 명령으로 바뀐 타이머면 아무것도 하지 않습니다.'''
+    with servoTimerLock:
+        if servoTimer[name] is timer:
+            servoTimer[name] = None
+            servoSet(servo, name, None, '')
 
 def servoMoveTo(servo, name, angle, label, release=True):
     '''angle 로 이동합니다. release 이면 SERVO_HOLD_SEC 뒤 신호를 끊어 그 자리에서 힘을 풉니다.'''
@@ -616,9 +644,11 @@ def servoMoveTo(servo, name, angle, label, release=True):
         return
     servoAngle[name] = angle
     if release and not (SERVO2_KEEP_HOLD and name == SERVO2_NAME):
-        servoTimer[name] = threading.Timer(SERVO_HOLD_SEC, servoSet, (servo, name, None, ''))
-        servoTimer[name].daemon = True
-        servoTimer[name].start()
+        timer = threading.Timer(SERVO_HOLD_SEC, lambda: servoReleaseIfCurrent(servo, name, timer))
+        timer.daemon = True
+        with servoTimerLock:
+            servoTimer[name] = timer
+        timer.start()
 
 def servoStop(servo, name):
     '''"계속"을 멈추고 신호를 바로 끊습니다. 이동 키는 바로 다시 쓸 수 있습니다.'''
@@ -634,15 +664,6 @@ def servoNext(name, direction, step):
     lo = SETTINGS['AIM_TILT_MIN'] if tilt else SETTINGS['AIM_PAN_MIN']
     hi = SETTINGS['AIM_TILT_MAX'] if tilt else SETTINGS['AIM_PAN_MAX']
     return max(lo, min(hi, servoAngle[name] + direction * SERVO_LEFT * step))
-
-def servoTurn(servo, name, direction):
-    '''"10도" 키: SERVO_STEP 도 간 뒤 멈춥니다. 범위 끝에서는 더 가지 않습니다.'''
-    servoSweep[name] = 0
-    target = servoNext(name, direction, SERVO_STEP)
-    if target == servoAngle[name]:
-        print('[서보] %s %d도 (범위 끝이라 더 움직이지 않음)' % (name, target))
-        return
-    servoMoveTo(servo, name, target, '%s %d도' % ('왼쪽' if direction > 0 else '오른쪽', target))
 
 def servoKeepTurning(servo, name, direction):
     '''"계속" 키: 정지 키를 누르거나 끝에 닿을 때까지 direction 쪽으로 움직입니다 (servoSweepStep 이 움직임).
@@ -683,6 +704,7 @@ def cleanup():
     서보모터는 GPIO.cleanup() 보다 먼저 해제해야 종료 시 RuntimeError 가 나지 않습니다.
     '''
     steps = [('모터 정지',         lambda: motorRun(0, 0)),
+             ('거리 센서 정지',    lambda: tofOn and tof.stop_ranging()),
              ('전조등 끄기',       lambda: nx.lamp(0,0,0)),
              ('왼쪽 모터 정지',    MOTOR_L.stop),
              ('오른쪽 모터 정지',  MOTOR_R.stop),
@@ -692,7 +714,7 @@ def cleanup():
              ('조회 서버 끄기',    lambda: eventServer and eventServer.shutdown()),
              ('gpiozero 핀 해제',  closePinFactory),
              ('GPIO 초기화',       GPIO.cleanup),
-             ('카메라 반납',       camera.close),
+             ('카메라 반납',       camera.stop),
              ('윈도우 닫기',       cv.destroyAllWindows)]
     for name, step in steps:
         try:
@@ -723,7 +745,7 @@ def reportError(e):
 #============================================================================================
 def main():
 
-    global lightMode, lightCar, scenarioHorn, scenarioLamp, scenarioRun, scenarioAuto
+    global lightMode, lightCar, scenarioHorn, scenarioLamp, scenarioRun, scenarioAuto, tofOn
 
     # 상수 값 설정
     RESTART_NUM = 33             # Red 신호 유지 시간(frame단위)
@@ -772,7 +794,6 @@ def main():
         if camera.time == lastFrameTime and time.time() - camera.time < CAMERA_STALE_SEC:
             time.sleep(0.003)    # 새 화면이 아직 없음: 신호등·전처리·모델·화면 표시를 같은 화면으로 다시 하지 않음
             continue
-        lastFrameTime = camera.time
         startCycle = time.time()                       # 프레임 시작 시각
         if startCycle - powerTime >= POWER_CHECK_PERIOD:
             powerTime = startCycle
@@ -800,13 +821,12 @@ def main():
         else: 
             GPIO.output(BUZZER,GPIO.LOW)               # 경적 끄기
         # 카메라로 부터 1 프레임 영상 가져오기 ---------------------------------------------------
-        frame = camera.latest()                        # 카메라 스레드의 최신 영상 (없으면 None, 기다리지 않음)
+        lastFrameTime, frame = camera.latest()         # 카메라 스레드의 최신 영상과 그 시각 (없으면 None, 기다리지 않음)
         cameraOk = frame is not None
         if not cameraOk:                               # 카메라 없음: 검은 화면에 표시하고 나머지 기능은 그대로
-            time.sleep(0.03)                           # 새 화면을 기다릴 일이 없으므로 쉬지 않고 돌지 않게 (약 30번/초)
-            frame = np.zeros((480, 640, 3), np.uint8)
-            cv.putText(frame, 'NO CAMERA', (200, 240), cv.FONT_HERSHEY_COMPLEX_SMALL, 2, RED, 2)
-            cv.putText(frame, 'check cable / reconnecting', (150, 280), cv.FONT_HERSHEY_COMPLEX_SMALL, 1, WHITE)
+            if not wasCameraOk:                        # 끊긴 첫 화면은 기다리지 않고 바로 아래에서 정지
+                time.sleep(0.03)                       # 새 화면을 기다릴 일이 없으므로 쉬지 않고 돌지 않게 (약 30번/초)
+            frame = NO_CAMERA_FRAME
         if wasCameraOk and not cameraOk:               # 끊기는 순간 하던 동작을 모두 멈춤 ([Space] 와 같음 + 서보 정지)
             print('[카메라] 끊김 → 주행, 자극, 경적, 시나리오, 서보를 모두 멈춥니다 (직접 조작은 다시 가능)')
             autoRun = False; preKey = ord(' '); mL = 0; mR = 0; GPIO.output(MUSIC,GPIO.LOW)
@@ -820,12 +840,13 @@ def main():
         viewWin[0:480,0:0+80] = msgBoxL                # 왼쪽 메시지 박스
         viewWin[0:480,720:720+80] = msgBoxR            # 오른쪽 메시지 박스
         if DETECT_ON and cameraOk: detector.submit(frame)   # 탐지 스레드에 최신 화면 전달 (기다리지 않음)
-        if (MODEL_FILE and autoRun) or VIEW_FLAG:      # 전처리는 자율주행 모델과 미리보기에서만 씀
+        needModel = MODEL_FILE and autoRun             # autoRun 은 이 프레임의 화면 표시 뒤([G] 키)에만 켜짐
+        if needModel or VIEW_FLAG:                     # 전처리는 자율주행 모델과 미리보기에서만 씀
             image = viewWin[WIN_YU:WIN_YD,WIN_XL+80:WIN_XR+80]   # 트랙 이미지
             image = cv.resize(image,(200,66))              # NVIDEA Image 포맷 (X:200, Y:66)
-            imageYUV = cv.cvtColor(image, cv.COLOR_BGR2YUV)# RGB 색상을 YUV 색상으로 변환
-            imageYUVG = cv.GaussianBlur(imageYUV, (3,3), 0) # Gauss 노이즈 제거
-            procImg = imageYUVG.astype(np.float32) / 255   # 0-255 정수를 0.0-1.0 실수로 (모델 입력 float32)
+            if needModel or YUV:                       # YUV 변환·블러는 모델 입력과 YUV 미리보기에서만 씀
+                imageYUV = cv.cvtColor(image, cv.COLOR_BGR2YUV)# RGB 색상을 YUV 색상으로 변환
+                imageYUVG = cv.GaussianBlur(imageYUV, (3,3), 0) # Gauss 노이즈 제거
         # 신호등 인식 -------------------------------------------------------------------------
         # 적색 신호등이 인식되면 signRedDelay 에 non zero(RESTART_NUM) 를 저장한다.
         # signRedDelay 이 0 이 아니면 차량은 정지하고 0 이 되면 주행 시작한다.
@@ -916,6 +937,8 @@ def main():
                     cv.putText(viewWin, f'{name} {conf:.2f}', (x1+80, max(y1-5, 12)), cv.FONT_HERSHEY_PLAIN, 1, color)
                 if detector.error:
                     cv.putText(viewWin, 'YOLO ERROR', (560,20), cv.FONT_HERSHEY_COMPLEX_SMALL, 1, RED)
+                elif detector.loading:
+                    cv.putText(viewWin, 'YOLO LOADING', (560,20), cv.FONT_HERSHEY_COMPLEX_SMALL, 1, YELLOW)
                 else:
                     cv.putText(viewWin, f'YOLO {inferMs:4d} mS', (560,20), cv.FONT_HERSHEY_COMPLEX_SMALL, 1, WHITE)
                 if personSeen:
@@ -931,7 +954,7 @@ def main():
             print('[탐지] 동물 사라짐 → 원래대로')
         # 사람이 보이면 자극 끄고 서보 멈춤 (SAFE-06 일부). 멈춰 있을 때만 동물 쪽 자동 조준 (AIM-02) ----
         # 탐지가 꺼졌거나 오류로 멈추면 사람을 확인할 수 없으므로 자극을 끔 (SAFE-08 일부)
-        detectOk = DETECT_ON and detector is not None and detector.error is None
+        detectOk = DETECT_ON and detector is not None and detector.error is None and not detector.loading
         # 시나리오 시험 중에는 끄지 않음: 탐지 없이 순서대로 실행하는 시험이므로 (사람이 보이면 아래에서 멈춤)
         if not detectOk and not SETTINGS['ALLOW_WITHOUT_DETECT'] and (scenarioRun is None or scenarioRun.done):
             stimulus.stop()
@@ -1000,35 +1023,19 @@ def main():
                 cv.rectangle(viewWin,(300-2,407-2),(300+200+2,407+66+2),WHITE,3)  # Lamp On
         # 자율 주행 모드 조향 각도 검출 ---------------------------------------------------------
         if MODEL_FILE and autoRun:    # 학습 파일이 존재하고 자율주행 모드일 때 실행
+            procImg = imageYUVG.astype(np.float32) / 255   # 0-255 정수를 0.0-1.0 실수로 (모델 입력 float32)
             X = torch.from_numpy(procImg[None]).permute(0, 3, 1, 2)   # 복사 없이 (1, 3, 66, 200)
-            angle = 0
-            with torch.no_grad():
+            with torch.inference_mode():
                 angle = int(model(X)[0] * ANGLE_GAIN)
             if VIEW_FLAG: 
                 cv.putText(viewWin, f'{angle:3d}', (260,380),cv.FONT_HERSHEY_COMPLEX_SMALL,6,WHITE)
             mL = RUN_SPEED + angle     # 왼쪽 모터 속도 값(PWM)
             mR = RUN_SPEED - angle     # 오른쪽 모터 속도 값(PWM) 
         # 왼쪽 모터와 오른쪽 모터의 속도 크가 값(PWM)을 바 그래프로 표시 -----------------------------
-        if autoRun: 
-            PWM_COLOR = RED            # 자율 주행에서 그래프 색상
-        else: 
-            PWM_COLOR = GREEN          # 수동 조정에서 그래프 색상
-        # 왼쪽 모터 PWM 그래프 ------------------------------------------------------------------
-        if mL >= 0: 
-            ys = YM - mL
-            ye = YM
-        else: 
-            ys = YM
-            ye = YM - mL  
-        cv.rectangle(viewWin,(30,ys),(50,ye),PWM_COLOR,-1)
-        # 오른쪽 모터 PWM 그래프 ----------------------------------------------------------------
-        if mR >= 0: 
-            ys = YM - mR
-            ye = YM
-        else: 
-            ys = YM
-            ye = YM - mR  
-        cv.rectangle(viewWin,(750,ys),(770,ye),PWM_COLOR,-1)
+        PWM_COLOR = RED if autoRun else GREEN          # 자율 주행 빨강, 수동 조정 초록
+        for x, m in ((30, mL), (750, mR)):             # 왼쪽, 오른쪽 모터 PWM 막대 (YM 기준 위가 +)
+            ys, ye = sorted((YM - m, YM))
+            cv.rectangle(viewWin,(x,ys),(x+20,ye),PWM_COLOR,-1)
         # 모터 PWM 값 표시 --------------------------------------------------------------------
         cv.putText(viewWin, f'{mL:3d}', (15,340),cv.FONT_HERSHEY_COMPLEX_SMALL,1,WHITE)
         cv.putText(viewWin, f'{mR:3d}', (735,340),cv.FONT_HERSHEY_COMPLEX_SMALL,1,WHITE)
@@ -1066,7 +1073,7 @@ def main():
             else: 
                 BLINK_LEFT = False; BLINK_RIGHT = False
         # 윈도우 디스프레이 --------------------------------------------------------------------
-        cv.imshow('Out', cv.resize(viewWin, (DISPLAY_X, DISPLAY_Y)))
+        showView()
         # 수동 조작 모드, 파라메터 설정 ---------------------------------------------------------
         keyBoard = cv.waitKey(1)                              # 1 mSec 시간 지연하고 키값 읽기 
         # print(hex(keyBoard), keyBoard)
@@ -1094,10 +1101,12 @@ def main():
         elif keyBoard == ord('d') or keyBoard == ord('D'):    # ToF Range Sensor
             TOF_FLAG = not TOF_FLAG
             if TOF_FLAG: 
+                tofOn = True                                  # 켜기 전에 표시: 켜는 도중 종료돼도 cleanup() 이 끔
                 tof.start_ranging(VL53L0X.VL53L0X_HIGH_SPEED_MODE) # 거리센서 동작 시작
                 print('[거리] 센서 켬 ([D] 키)')
             else: 
                 tof.stop_ranging()                            # 거리 센서 정지
+                tofOn = False                                 # 끈 뒤에 지움: 끄다 실패하면 cleanup() 이 다시 끔
                 print('[거리] 센서 끔 ([D] 키)'); distZone = 'far'; distance = None
                 if tofTest: horn = False                      # 시험 모드에서 울리던 경적도 끔
         elif keyBoard == ord('y') or keyBoard == ord('Y'):    # NVIDIA YUV 디스프레이
@@ -1108,43 +1117,20 @@ def main():
         elif keyBoard == ord('k') or keyBoard == ord('K'):    # 서보 계속 돌리기 On/Off
             scanRun = not scanRun
             print('[서보] 계속 돌리기 %s' % ('켬 (바퀴가 도는 동안 왕복)' if scanRun else '끔'))
-        elif keyBoard == ord('o') or keyBoard == ord('O'):    # YOLO 탐지 On/Off
+        elif keyBoard in (ord('o'), ord('O')) or (keyBoard & 0xFF) in (ord('0'), 0xB0):   # [O], [0] 탐지 On/Off (숫자 키패드 포함)
             if detector is None:
                 print('[탐지] 탐지 모델이 없어 켤 수 없습니다.')
             else:
                 DETECT_ON = not DETECT_ON
-                print('[탐지] %s' % ('켬' if DETECT_ON else '끔'))
-        elif (keyBoard & 0xFF) in (ord('0'), 0xB0):          # [0] 탐지 켜기/끄기 (숫자 키패드 포함)
-            if detector is None:
-                print('[탐지] 탐지 모델이 없어 켤 수 없습니다.')
-            else:
-                DETECT_ON = not DETECT_ON
-                print('[탐지] %s' % ('켬 ([0] 키)' if DETECT_ON else '끔 ([0] 키) → 동물 정지·사람 정지 안 함'))
+                print('[탐지] %s' % ('켬' if DETECT_ON else '끔 → 동물 정지·사람 정지 안 함'))
         # 수동 차량 조정 ----------------------------------------------------------------------
-        elif keyBoard == 82:                                  # 전진 Arrow Up(82)
+        elif keyBoard in ARROW_PWM:                           # 방향키: 정지 상태면 움직이고, 움직이는 중이면 정지
             autoRun = False 
             if preKey == ord(' '): 
-                mL = 80; mR = 80; signRedDelay = 0; preKey = keyBoard
-            else: 
-                preKey = ord(' '); mL = 0; mR = 0; GPIO.output(MUSIC,GPIO.LOW)
-        elif keyBoard == 84:                                  # 후진 Arrow Down(84)
-            autoRun = False 
-            if preKey == ord(' '): 
-                mL = -70; mR = -70; signRedDelay = 0; preKey = keyBoard
-                GPIO.output(MUSIC,GPIO.HIGH)                  # 후진 멜로디
-                BLINK_LEFT = True; BLINK_RIGHT = True         # 비상등
-            else: 
-                preKey = ord(' '); mL = 0; mR = 0; GPIO.output(MUSIC,GPIO.LOW)
-        elif keyBoard == 81:                                  # 좌회전 Left(81)
-            autoRun = False 
-            if preKey == ord(' '): 
-                mL = -70; mR = 70; signRedDelay = 0; preKey = keyBoard
-            else: 
-                preKey = ord(' '); mL = 0; mR = 0; GPIO.output(MUSIC,GPIO.LOW)
-        elif keyBoard == 83:                                  # 우회전 Right(83)
-            autoRun = False 
-            if preKey == ord(' '): 
-                mL = 70; mR = -70; signRedDelay = 0; preKey = keyBoard
+                (mL, mR), signRedDelay, preKey = ARROW_PWM[keyBoard], 0, keyBoard
+                if keyBoard == 84:                            # 후진
+                    GPIO.output(MUSIC,GPIO.HIGH)              # 후진 멜로디
+                    BLINK_LEFT = True; BLINK_RIGHT = True     # 비상등
             else: 
                 preKey = ord(' '); mL = 0; mR = 0; GPIO.output(MUSIC,GPIO.LOW)
         elif keyBoard == ord(' ') or keyBoard == 87:          # [Spacd] [End]
@@ -1156,16 +1142,11 @@ def main():
         # 서보모터 조작 (servo1 = 1 왼쪽 / 2 오른쪽 / 3 정면, servo2 = Q 왼쪽 / W 오른쪽 / E 정면, 한 번 더 누르면 멈춤) -------------------------------------
         # 숫자 키패드(NumLock)는 0xB0~0xB9 로 입력되므로 숫자열 키와 함께 확인합니다.
         servoKey = keyBoard & 0xFF                # tankgirl.py 는 키 값을 거르지 않으므로 하위 8비트만 비교
-        for servo, name, keys in ((servo1, SERVO1_NAME, ('1', '2', '', '', '')),
-                                  (servo2, SERVO2_NAME, ('q', 'w', '', '', ''))):
+        # 문자 키는 소문자만: OpenCV 는 방향키를 대문자와 같은 값(←81=Q ↑82=R ↓84=T End87=W)으로 돌려줍니다.
+        for servo, name, (keyL, keyR) in ((servo1, SERVO1_NAME, SERVO1_KEYS), (servo2, SERVO2_NAME, SERVO2_KEYS)):
             servoSweepStep(servo, name)
-            # 문자 키는 소문자만: OpenCV 는 방향키를 대문자와 같은 값(←81=Q ↑82=R ↓84=T End87=W)으로 돌려줍니다.
-            k = [(ord(c), 0x80 + ord(c)) if c.isdigit() else (ord(c),) if c else () for c in keys]   # '' = 안 씀
-            if servoKey in k[0]: servoKeepTurning(servo, name, 1)    # 왼쪽으로 계속
-            if servoKey in k[1]: servoKeepTurning(servo, name, -1)   # 오른쪽으로 계속
-            if servoKey in k[2]: servoTurn(servo, name, 1)           # 왼쪽으로 SERVO_STEP 도
-            if servoKey in k[3]: servoTurn(servo, name, -1)          # 오른쪽으로 SERVO_STEP 도
-            if servoKey in k[4]: servoStop(servo, name)              # 정지
+            if servoKey in keyL: servoKeepTurning(servo, name, 1)    # 왼쪽으로 계속
+            if servoKey in keyR: servoKeepTurning(servo, name, -1)   # 오른쪽으로 계속
         if servoKey in (ord('3'), 0x80 + ord('3')):          # 서보 1 정면(설정 SERVO_CENTER, 기본 100도)으로
             servoSweep[SERVO1_NAME] = 0
             servoMoveTo(servo1, SERVO1_NAME, SETTINGS['SERVO_CENTER'], '정면 %d도' % SETTINGS['SERVO_CENTER'])
@@ -1193,8 +1174,6 @@ def main():
         endCycle = time.time()                                # 프레임 종료 시각
         timeCycle = int((endCycle - startCycle)*1000)         # 프레임 소요 시간
     #----------------------------------------------------------------------------------------
-    if TOF_FLAG: 
-        tof.stop_ranging()            # 거리센서 사용중이면 사용정지
     # 모터·서보·GPIO·카메라 정리는 __main__ 의 cleanup() 에서 합니다.
 #============================================================================================
 if __name__ == '__main__':
@@ -1209,6 +1188,11 @@ if __name__ == '__main__':
         imageDir = sys.argv[1]        # Track Image 저장 디렉토리
     
     print('imageDir', imageDir)
+    # YOLO 를 쓸지 먼저 물음: n 이면 ultralytics·모델을 아예 불러오지 않아 시작이 빠르고 CPU 를 덜 씀.
+    # 터미널 없이 실행하면(자동 시작 등) 묻지 않고 불러옴.
+    useYolo = True
+    if sys.stdin.isatty():
+        useYolo = input('YOLO 동물·사람 탐지를 쓸까요? [Y/n] ').strip().lower() != 'n'
 
     ################################################################
     # 사용자 이름
@@ -1236,7 +1220,7 @@ if __name__ == '__main__':
             startN += 1
             count -= 1
             i += 1
-        cv.imshow('Out', cv.resize(viewWin, (DISPLAY_X, DISPLAY_Y)))
+        showView()
     #----------------------------------------------------------------------------------------
     c = len(sorted_files)               # 전체 파일(프로젝트 디렉토리 + Downloads 디렉토리) 개수
     if c:
@@ -1285,15 +1269,17 @@ if __name__ == '__main__':
         MODEL_FILE = True
         print('\n학습 모델 파일 ', modelFile, ' 을 읽었습니다.\n')
     else:
-        print('\n학습 모델 파일 ', modelFile, ' 이 없습니다.\n')
+        print('\n학습 모델 파일 _%s_*.pt 이 없습니다 → 수동 조작만 합니다.\n' % imageDir)
         modelFile = 'Manual Mode'
     # YOLO 탐지 모델: tankgirl.py 옆 models/detection/ 폴더 (detect_models.zip 을 풀어 둔 곳) ----------------
     detector = None
     yoloDir = os.path.join(BASE_DIR, 'models', 'detection')
-    if yd.hasModels(yoloDir):
+    if not useYolo:
+        print('[탐지] 시작할 때 n 을 골라 YOLO 를 불러오지 않습니다 → 탐지 없이 주행만 합니다.')
+    elif yd.hasModels(yoloDir):
         try:
-            detector = yd.Detector(yoloDir)
-            print('[탐지] YOLO 모델을 읽었습니다:', yoloDir)
+            detector = yd.Detector(yoloDir)     # 모델은 탐지 스레드가 불러옴 → 주행 화면을 먼저 띄움
+            print('[탐지] YOLO 모델을 탐지 스레드에서 불러오는 중 (화면이 먼저 뜨고, 준비되면 탐지 시작)')
         except (ImportError, OSError, ValueError, RuntimeError) as e:
             print('[탐지 오류] YOLO 모델을 읽지 못했습니다 → 탐지 없이 주행만 합니다.')
             print('  원인: %s: %s' % (type(e).__name__, e))
@@ -1362,68 +1348,3 @@ if __name__ == '__main__':
         cleanup()
         sys.exit(1)
     cleanup()                                          # 모터·서보·GPIO·카메라 정리
-
-#############################################################################################
-
-'''
-    #----------------------------------------------------------------------------------------
-    if len(sys.argv) >= 2:
-        t = sys.argv[1]         # 이미지 저장 디렉토리
-        DIRECTORY_FLAG = True   # 디렉토리(프로젝트 이름)가 입력되었음 
-        if not os.path.exists(t):
-            print(f'이미지 저장 디렉터리 {t} 가 없습니다.')
-            b = input('새로 생성 할까요? < Y: Yes>  <Any Key: No>')
-            if b == 'y' or b == 'Y':
-                os.mkdir(t)                # 디렉토리 생성 Sudo 모드로 생성
-                # 생성한 디렉토리가 root 이므로 사용자 계정 pi 로 전환한다.
-                # log in 사용자 계정을 가져온다.
-                current_user = os.getlogin()
-                user_name = current_user
-                group_name = current_user
-                # 사용자의 UID 가져오기
-                uid = pwd.getpwnam(user_name).pw_uid
-                # 그룹의 GID 가져오기
-                gid = pwd.getpwnam(group_name).pw_gid
-                # 파일의 소유자 변경
-                os.chown(t, uid, gid)
-
-                imageDir = t
-            else:
-                DIRECTORY_FLAG = False
-        else:
-            imageDir = t
-
-    fn = './'+imageDir+'/_'+imageDir+'_TS.pickle'
-    if DIRECTORY_FLAG and os.path.exists(fn):
-        with open(fn, 'rb') as fr:
-            d = pickle.load(fr)
-
-            TSWIN_XL = d[0];             # 카메라 영역 X 축 Left  0~640 
-            TSWIN_YU = d[1];             # 카메라 영역 Y 축 Up    0~480 
-            TSWIN_XR = d[2];             # 카메라 영역 X 축 Right 0~640 
-            TSWIN_YD = d[3];             # 카메라 영역 Y 축 Down  0~480
-            minRadius = d[4];            # 신호등 최소 반지름      >8
-            maxRadius = d[5];            # 신호등 최대 반지름      <40
-            lineLeadAngGREEN = d[6];     # HSV 색상 좌표계에서 시작(Lead) 라인 각도(/180)
-            lineTailAngGREEN = d[7];     # HSV 색상 좌표계에서 종료(Tail) 라인 각도(/180)
-            lineLeadAngRED = d[8];       # HSV 색상 좌표계에서 시작(Lead) 라인 각도(/180)
-            lineTailAngRED = d[9];       # HSV 색상 좌표계에서 종료(Tail) 라인 각도(/180)
-            saturationHalfGREEN = d[10]; # Green Saturation
-            saturationHalfRED = d[11];   # Red Saturation
-            HSV_valueGREEN = d[12];      # Green Value
-            HSV_valueRED = d[13];        # Red Value
-            THRESH_GREEN = d[14];        # Green Threshold
-            THRESH_RED = d[15];          # Red Threshold
-
-        HSV_hueLeadGREEN = int(lineLeadAngGREEN/2)  # HSV 색상 좌표계에서 시작(Lead) 라인 각도(/180)
-        HSV_hueTailGREEN = int(lineTailAngGREEN/2)  # HSV 색상 좌표계에서 종료(Tail) 라인 각도(/180)
-        HSV_hueLeadRED = int(lineLeadAngRED/2)      # HSV 색상 좌표계에서 시작(Lead) 라인 각도(/180)
-        HSV_hueTailRED = int(lineTailAngRED/2)      # HSV 색상 좌표계에서 종료(Tail) 라인 각도(/180)
-        HSV_saturationGREEN = saturationHalfGREEN*2 # HSV 색상 좌표계에서 Saturation(/256)
-        HSV_saturationRED = saturationHalfRED*2     # HSV 색상 좌표계에서 Saturation(/256)
-
-        print('\n신호등 데이터 파일을 읽었습니다.:', fn, '\n')
-
-
-
-'''
