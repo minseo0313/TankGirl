@@ -140,10 +140,10 @@ WIN_YU = 246                          # [2] 제어 윈도우 위쪽 Y 값
 WIN_YD = 459                          # [3] 제어 윈도우 아래쪽 Y값
 #--------------------------------------------------------------------------------------------
 # Raspberry Pi GPIO Pin Number
-MOTOR_L_PWM = 12                      # GPIO.12    왼쪽 모터 펄스폭 변조
-MOTOR_L_DIR = 5                       # GPIO.5     원쪽 모터 방향
-MOTOR_R_PWM = 13                      # GPIO.13    오른쪽 모터 펄스폭 변조
-MOTOR_R_DIR = 6                       # GPIO.6     오른쪽 모터 방향
+MOTOR_L_PWM = 13                      # GPIO.13    왼쪽 모터 펄스폭 변조 (차 앞이 반대라 좌우 핀을 맞바꿈)
+MOTOR_L_DIR = 6                       # GPIO.6     왼쪽 모터 방향
+MOTOR_R_PWM = 12                      # GPIO.12    오른쪽 모터 펄스폭 변조
+MOTOR_R_DIR = 5                       # GPIO.5     오른쪽 모터 방향
 BUZZER = 23                           # GPIO.23    경적
 MUSIC = 24                            # GPIO.24    후진 사운드
 LAMP_R_YELLOW = 20                    # Right Yellow Lamp
