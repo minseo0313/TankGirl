@@ -110,7 +110,7 @@ class Detector:
                     self.inferMs = int((now - t0) * 1000)
                     if self.person and any(b[4] == 'person' for b in boxes): self.lastPerson = now   # 사람 모델이 꺼지면 표시만
                     if any(b[4] in ANIMAL_NAMES for b in boxes): self.lastAnimal = now
-                time.sleep(max(0.0, DETECT_MIN_GAP_SEC - (now - t0)))
+                time.sleep(DETECT_MIN_GAP_SEC)   # 추론이 길어도 매번 쉼: 안 쉬면 코어를 계속 써서 주행 루프·카메라가 밀림
         except Exception as e:             # 스레드 밖으로는 전달되지 않으므로 원인을 남기고 알립니다
             self.error = e
             print('[탐지 오류] 탐지를 멈춥니다 → 사람 정지·동물 경적이 동작하지 않습니다.')

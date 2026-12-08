@@ -256,6 +256,7 @@ settingsWatcher = cfg.Watcher()       # runtime/settings.json 이 바뀌면 메�
 commands = control.CommandReader()    # 설정 GUI 의 실험 명령
 STATUS = {}                           # 설정 GUI 와 조회 서버(/api/status)에 보여 줄 상태
 STATUS_PERIOD = 1.0                   # 상태 파일 쓰는 간격 (초)
+COMMAND_CHECK_SEC = 0.1               # 설정 GUI 명령 파일 확인 간격 (초)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 eventServer = None                    # 원격 조회 서버 (EVENT_SERVER_ON 일 때 __main__ 에서 켬)
 scenarioRun = None                    # 실행 중(또는 마지막) 시나리오 (scenario.Player)
@@ -491,6 +492,7 @@ class CameraReader:
         self.time = 0.0
         self.error = ''
         self.lock = threading.Lock()
+        self.newFrame = threading.Event()  # 새 화면이 오면 주행 루프를 깨움 (짧은 간격으로 확인하며 돌지 않게)
         self.running = True
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
@@ -518,6 +520,7 @@ class CameraReader:
                     raise RuntimeError('640x480 컬러 영상이 아님: %s' % (None if f is None else f.shape,))
                 with self.lock:
                     self.frame, self.time = f, time.time()
+                self.newFrame.set()
                 self.error = ''
             except Exception as e:             # 카메라 없음(IndexError), libcamera 오류 등: 주행 루프는 계속
                 msg = '%s: %s' % (type(e).__name__, e)
@@ -797,6 +800,7 @@ def main():
     powerTime = time.time()      # 마지막 전원 상태 확인 시각
     DETECT_ON = detector is not None  # YOLO 탐지 동작 상태 ([O] 키로 전환)
     statusTime = 0.0             # 마지막으로 상태 파일을 쓴 시각
+    commandTime = 0.0            # 마지막으로 설정 GUI 명령 파일을 확인한 시각
     lastCommand = ''             # 마지막 실험 명령 결과 (설정 GUI 에 표시)
     animalSince = None           # 동물이 계속 보이기 시작한 시각 (자동 대응 확정용)
     lastAutoScare = -1e9         # 마지막 자동 대응 시각 (AUTO_SCARE_COOLDOWN)
@@ -810,7 +814,8 @@ def main():
     distReadTime = 0.0           # 마지막으로 거리 센서를 읽은 시각
     while True:
         if camera.time == lastFrameTime and time.time() - camera.time < CAMERA_STALE_SEC:
-            time.sleep(0.003)    # 새 화면이 아직 없음: 신호등·전처리·모델·화면 표시를 같은 화면으로 다시 하지 않음
+            camera.newFrame.wait(0.05)   # 새 화면이 아직 없음: 올 때까지 잠 (같은 화면을 다시 처리하지 않음)
+            camera.newFrame.clear()
             continue
         startCycle = time.time()                       # 프레임 시작 시각
         if startCycle - powerTime >= POWER_CHECK_PERIOD:
@@ -1031,7 +1036,10 @@ def main():
                 cv.putText(viewWin, f"{st['id']} STEP {st['seq'] + 1}/{st['seqCount']}", (90, 45),
                            cv.FONT_HERSHEY_COMPLEX_SMALL, 1, MAGENTA)
         # 설정 GUI 실험 명령 -------------------------------------------------------------------
-        c = commands.poll()
+        c = None
+        if startCycle - commandTime >= COMMAND_CHECK_SEC:   # 설정 GUI 명령 파일은 0.1초마다만 확인
+            commandTime = startCycle
+            c = commands.poll()
         if c:
             lastCommand = '%s → %s' % (c['cmd'], handleCommand(c, frame, personSeen, detectOk))
             print('[실험]', lastCommand)
