@@ -240,6 +240,7 @@ import NEOPIXEL as nx       # NeoPixel 제어 라이브러리
 import traceback            # 오류 발생 위치 확인 라이브러리
 import warnings             # 라이브러리 경고 메시지 제어
 import threading            # 서보모터를 정해진 시간만 돌리고 멈추는 타이머
+import subprocess           # 끝날 때 data/ 를 사용자 소유로 (chown)
 import contextlib, io                 # pigpio 연결 실패 안내문 숨기기
 from gpiozero import AngularServo, Device
 from power_check import checkPower   # Raspberry Pi 전압 부족 경고 (lib/power_check.py)
@@ -295,19 +296,16 @@ mL = 0                      # 왼쪽 모터의 PWM 값이며 절대 값으로 0 
 mR = 0                      # 오른쪽 모터의 PWM 값이며 절대 값으로 0 부터 100까지(99 아님)
 # GPIO --------------------------------------------------------------------------------------
 LIGHT_SENSOR = 25           # GPIO.25  CdS 광 센서 입력
-MOTOR_L_PWM = 12            # GPIO.12  왼쪽 모터 펄스 푹 변조(Pulse Width Modulation)
-MOTOR_L_DIR = 5             # GPIO.5   원쪽 모터 방향 (Motor Rotation Direction)
-MOTOR_R_PWM = 13            # GPIO.13  오른쪽 모터 펄스 폭 변조(Pulse Width Modulation)
-MOTOR_R_DIR = 6             # GPIO.6   오른쪽 모터 방향 (Motor Rotation Direction)
+MOTOR_L_PWM = 13            # GPIO.13  왼쪽 모터 펄스 폭 변조 (차 앞이 반대라 좌우 핀을 맞바꿈, tankgirl.py 와 같게)
+MOTOR_L_DIR = 6             # GPIO.6   왼쪽 모터 방향 (Motor Rotation Direction)
+MOTOR_R_PWM = 12            # GPIO.12  오른쪽 모터 펄스 폭 변조(Pulse Width Modulation)
+MOTOR_R_DIR = 5             # GPIO.5   오른쪽 모터 방향 (Motor Rotation Direction)
 SERVO1_PIN = 17             # GPIO.17  서보모터 1 신호: 확장보드 P17 = 물리 11번 핀 (DC 모터 PWM 12·13 과 겹치지 않게)
 SERVO2_PIN = 27             # GPIO.27  서보모터 2 신호: 확장보드 P27 = 물리 13번 핀
 # Video Window ------------------------------------------------------------------------------
 from picamera2 import Picamera2       # CSI 카메라는 libcamera 기반이라 cv.VideoCapture(V4L)로는 영상이 None 으로 온다
 DISPLAY_X, DISPLAY_Y = 800, 480       # 실제 화면 해상도 (__main__ 에서 xrandr 로 다시 읽음)
-cam = Picamera2()                     # 카메라 객체 생성
-# RGB888은 Picamera2에서 OpenCV에 맞는 BGR 바이트 순서로 반환된다.
-cam.configure(cam.create_video_configuration(main={"size": (VIDEO_X, VIDEO_Y), "format": "RGB888"}))
-cam.start()
+cam = None                            # __main__ 에서 터미널 질문을 다 받은 뒤 켬 (카메라 로그가 질문을 밀어내지 않게)
 # Set up ------------------------------------------------------------------------------------
 GPIO.setmode(GPIO.BCM)                # GPIO 핀 번호를 BCM 방식으로 설정 
 GPIO.setwarnings(False)               # 부팅시 경고 메시지 출력(터미널 창에서)안보기로 설정
@@ -389,9 +387,8 @@ viewWin = np.zeros((480,800,3),np.uint8)  # 표시되는 윈도우 가로, 세�
 msgBoxL = cv.imread('./_IMAGE/gimL.png',cv.IMREAD_COLOR)
 msgBoxR = cv.imread('./_IMAGE/gimR.png',cv.IMREAD_COLOR)
 #--------------------------------------------------------------------------------------------
-cv.namedWindow('Out', cv.WINDOW_NORMAL | cv.WINDOW_FREERATIO)
-cv.setWindowProperty('Out', cv.WND_PROP_ASPECT_RATIO, cv.WINDOW_FREERATIO)
-cv.setWindowProperty('Out', cv.WND_PROP_FULLSCREEN, cv.WINDOW_FULLSCREEN)
+# 'Out' 창은 __main__ 에서 터미널 질문(수집 모드, 폴더 생성)을 다 받은 뒤에 엽니다.
+# 먼저 열면 전체 화면 창이 터미널을 가려 질문이 안 보이고, 답을 기다리는 동안 창이 깨진 화면으로 멈춰 보임.
 # Motor Run Function ------------------------------------------------------------------------
 def motorRun(leftMotor, rightMotor):
     '''
@@ -583,6 +580,7 @@ def main():
     shotPeriode = 0                    # 촬영 시간 간격 
     timeMemory = cv.getTickCount()     # 시스템 부팅 시 부터 1 mS 간격으로 카운트 업됩니다.
     powerTime = cv.getTickCount()      # 마지막 전원 상태 확인 시각
+    badFrame = False                   # 카메라가 이상한 화면을 보낸 상태 (같은 오류를 반복 출력하지 않게)
     #----------------------------------------------------------------------------------------
     while True:
 
@@ -591,8 +589,14 @@ def main():
             checkPower('주행 중')        # 상태가 바뀔 때만 출력
 
         frame = cam.capture_array("main")  # 카메라로부터 한장의 정지화면 데이터를 가져 옵니다.
-        if frame is None or frame.shape != (480, 640, 3):
-            raise RuntimeError("카메라에서 640x480 컬러 영상을 받지 못했습니다.")
+        if frame is None or frame.shape != (480, 640, 3):   # 한 장이 이상해도 끝내지 않고 그 화면만 건너뜀
+            if not badFrame:
+                print('[카메라 오류] 640x480 컬러 영상이 아님: %s → 이 화면은 건너뜁니다' % (None if frame is None else frame.shape,))
+                badFrame = True
+            if (cv.waitKey(30) & 0xFF) in (0x1B, 0x09, ord('x'), ord('X')):
+                break                          # 카메라가 계속 이상해도 [X] 로 끝낼 수 있게
+            continue
+        badFrame = False
         viewWin[0:480,0:80] = msgBoxL 
         viewWin[0:480,720:800] = msgBoxR 
         #------------------------------------------------------------------------------------
@@ -607,8 +611,9 @@ def main():
         roadImg = viewWin[WIN_YU:WIN_YD,80+WIN_XL:80+WIN_XR]  # frame 화면이므로 +80
         roadImg = cv.resize(roadImg, (200, 66))               # NVIDIA 형식으로 변환
         if MENU_VIEW: viewWin[40:(40+66), 80+220:(80+220+200)] = roadImg # 학습 RGB 이미지 표시
-        roadImg = cv.cvtColor(roadImg, cv.COLOR_BGR2YUV)      # RGB를 YUV 좌표계로 변환
-        roadImg = cv.GaussianBlur(roadImg, (3,3), 0)          # 가우시안법 노이즈 제거
+        if COLLECT_MODE == 'drive':                           # 저장은 주행 모드에서만 하므로 변환도 그때만
+            roadImg = cv.cvtColor(roadImg, cv.COLOR_BGR2YUV)      # RGB를 YUV 좌표계로 변환
+            roadImg = cv.GaussianBlur(roadImg, (3,3), 0)          # 가우시안법 노이즈 제거
         #------------------------------------------------------------------------------------
         if COLLECT_MODE == 'drive':    # 차선 영역 사각형은 주행 수집에서만 (객체 탐지는 화면 전체를 씀)
             cv.rectangle(viewWin,(80+WIN_XL,WIN_YU),(80+WIN_XR,WIN_YD),CYAN,1) # 딥러닝 영역 박스처리
@@ -825,13 +830,19 @@ def cleanup():
              ('서보모터 2 해제',   lambda: servo2 and servo2.close()),
              ('gpiozero 핀 해제',  closePinFactory),
              ('GPIO 초기화',       GPIO.cleanup),
-             ('카메라 반납',       cam.close),
+             ('카메라 반납',       lambda: cam and cam.close()),
              ('윈도우 닫기',       cv.destroyAllWindows)]
     for name, step in steps:
         try:
             step()
         except Exception as e:
             print('[종료 처리 오류] %s 실패: %s: %s' % (name, type(e).__name__, e))
+
+def giveBackData():
+    '''sudo(root)로 만든 data/ 폴더와 사진을 원래 사용자 소유로 돌려줍니다 (PC 로 가져가거나 label.py 로 라벨을 쓸 때 권한 문제 방지).'''
+    if os.path.isdir(paths.DATA_DIR):
+        owner = os.environ.get('SUDO_USER') or 'pi'
+        subprocess.call(['chown', '-R', '%s:%s' % (owner, owner), paths.DATA_DIR])
 
 # Error Report Function ---------------------------------------------------------------------
 def reportError(e):
@@ -923,7 +934,6 @@ if __name__ == '__main__':
     # Mouse Event ---------------------------------------------------------------------------
     # 화면 해상도로 늘려 표시하고(흰 여백 제거) 저장·제어 좌표는 800x480을 유지한다.
     import re
-    import subprocess
     display_info = subprocess.check_output(['xrandr', '--current'], text=True)
     display_match = re.search(r'current\s+(\d+)\s+x\s+(\d+)', display_info)
     if display_match is None:
@@ -931,6 +941,17 @@ if __name__ == '__main__':
     DISPLAY_X, DISPLAY_Y = map(int, display_match.groups())
     if DISPLAY_X <= 0 or DISPLAY_Y <= 0:
         raise RuntimeError('화면 해상도는 양수여야 합니다.')
+    cam = Picamera2()                  # 카메라 객체 생성
+    # RGB888은 Picamera2에서 OpenCV에 맞는 BGR 바이트 순서로 반환된다.
+    cam.configure(cam.create_video_configuration(main={"size": (VIDEO_X, VIDEO_Y), "format": "RGB888"}))
+    cam.start()
+    cv.namedWindow('Out', cv.WINDOW_NORMAL | cv.WINDOW_FREERATIO)
+    cv.setWindowProperty('Out', cv.WND_PROP_ASPECT_RATIO, cv.WINDOW_FREERATIO)
+    cv.setWindowProperty('Out', cv.WND_PROP_FULLSCREEN, cv.WINDOW_FULLSCREEN)
+    cv.putText(viewWin, 'STARTING...', (310, 240), cv.FONT_HERSHEY_COMPLEX_SMALL, 2, (255, 255, 255), 2)
+    cv.imshow('Out', viewWin)          # 첫 카메라 화면 전까지 검은 시작 화면 (빈 창이 깨져 보이지 않게)
+    cv.waitKey(1)
+    viewWin[:] = 0
     cv.setMouseCallback('Out', controlMain, viewWin)   # 마우스 제어 설정
     #----------------------------------------------------------------------------------------
     try:
@@ -940,21 +961,17 @@ if __name__ == '__main__':
     except Exception as e:
         reportError(e)                                 # 오류 요약 + 상세 로그 출력
         cleanup()
+        giveBackData()                                 # 오류로 끝나도 찍은 사진은 사용자 소유로 (label.py 가 sudo 없이 저장할 수 있게)
         sys.exit(1)                                    # 오류 종료 시 설정 저장은 건너뜀
     cleanup()                                          # 모터·서보·GPIO·카메라 정리
-    import subprocess
-    owner = os.environ.get('SUDO_USER') or 'pi'
-    if yoloCount and os.path.isdir(YOLO_RAW_DIR):
-        # sudo 로 저장한 사진을 원래 사용자 소유로 (PC 로 가져가거나 지울 때 권한 문제 방지)
-        subprocess.call(['sudo', 'chown', '-R', '%s:%s' % (owner, owner), paths.DATA_DIR])
+    if DIRECTORY_FLAG and len(sys.argv) >= 2:
+        w = [WIN_XL, WIN_XR, WIN_YU, WIN_YD, AUTO_LIGHT, MANUAL_LIGHT, fileId]  # autotank.py 호환성
+        with open(pathParmeter, 'wb') as fw:           # 디렉토리가 지정된 경우 차선 검출 영역 데이터 저장
+            pickle.dump(w, fw)
+        print('카메라 영역, 램프 상태, 파일 일련 번호를 저장했습니다:', pathParmeter)
+    giveBackData()                                     # pickle 까지 저장한 뒤에 돌려줌 (pickle 만 root 소유로 남지 않게)
+    if yoloCount:
         print('객체 탐지 사진 %d장 저장: %s/' % (yoloCount, YOLO_RAW_DIR))
-    if DIRECTORY_FLAG:        
-        subprocess.call(['sudo', 'chown', '-R', '%s:%s' % (owner, owner), paths.DATA_DIR])   # root 로 만든 폴더를 사용자 소유로
-        if len(sys.argv) >= 2:
-            w = [WIN_XL, WIN_XR, WIN_YU, WIN_YD, AUTO_LIGHT, MANUAL_LIGHT, fileId]  # autotank.py 호환성
-            with open(pathParmeter, 'wb') as fw:       # 디렉토리가 지정된 경우 차선 검출 영역 데이터 저장
-                pickle.dump(w, fw)
-            print('카메라 영역, 램프 상태, 파일 일련 번호를 저장했습니다:', pathParmeter)
 
         print('WIN_XL:', WIN_XL, 'WIN_XR:', WIN_XR,'WIN_YU:', WIN_YU, 'WIN_YD:', WIN_YD)
         print('file Id:', fileId)
