@@ -11,7 +11,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-ANIMALS = ('water_deer', 'wild_boar', 'pheasant')   # 4클래스 동물 모델의 동물 클래스 (0 person 제외)
+ANIMALS = ('water_deer', 'wild_boar', 'pheasant', 'teddy_bear')   # 5클래스 동물 모델의 동물 클래스 (0 person 제외, 4 teddy_bear 는 시연용 곰인형)
 
 
 def parse_args():

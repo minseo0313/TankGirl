@@ -2,11 +2,11 @@
 #
 # <yolo_detect.py>  YOLO 동물·사람 탐지 (tankgirl.py 에서 사용)
 #
-# 사람 모델(person_yolo26n_ncnn_model)과 동물 모델(animal_yolo26n_ncnn_model, 4클래스: person·water_deer·wild_boar·pheasant)을 별도 스레드에서 돌립니다.
+# 사람 모델(person_yolo26n_ncnn_model)과 동물 모델(animal_yolo26n_ncnn_model, 5클래스: person·water_deer·wild_boar·pheasant·teddy_bear)을 별도 스레드에서 돌립니다.
 # 주행 루프는 submit() 으로 최신 화면만 넘기고 기다리지 않으므로 조향이 늦어지지 않습니다.
 # 탐지가 주행보다 느리면 그 사이 화면은 건너뜁니다.
 #
-# 모델 폴더는 저장소의 tankgirl/models/detection/ 에 있습니다 (새로 학습하면 detect_models.zip 을 거기에 풀어 덮어씀)
+# 모델 폴더는 저장소의 tankgirl/models/detection/ 에 있습니다 (새로 학습하면 animal_yolo26n_ncnn_model 폴더를 바꿔 넣음)
 # (폴더 이름은 PERSON_DIR, ANIMAL_DIR 과 같아야 합니다).
 #
 # 자체 점검: python3 yolo_detect.py  (모델·ultralytics 없이 탐지 상태 판단만 확인)
@@ -17,14 +17,14 @@ import threading
 import time
 
 PERSON_DIR = 'person_yolo26n_ncnn_model'      # COCO 사전학습 모델 (person 만 사용)
-ANIMAL_DIR = 'animal_yolo26n_ncnn_model'      # person·water_deer·wild_boar·pheasant 4클래스 학습 모델
+ANIMAL_DIR = 'animal_yolo26n_ncnn_model'      # person·water_deer·wild_boar·pheasant·teddy_bear 5클래스 학습 모델
 PERSON_IMGSZ = 416                      # 모델을 만든 크기와 같아야 합니다 (metadata.yaml)
 ANIMAL_IMGSZ = 640
 DETECT_CONF = 0.25                      # 이 신뢰도 이상만 탐지로 봅니다 (벤치마크와 같은 값)
 DETECT_MIN_GAP_SEC = 0.25               # 추론 사이 최소 간격: 쉬지 않고 돌면 4코어를 다 써서 주행·화면이 느려짐
 DETECT_HOLD_SEC = 1.0                   # 마지막 탐지 후 이 시간 동안 탐지 상태를 유지 (한두 장 놓쳐도 깜빡이지 않게)
-# shortcut: 시험을 위해 우선 클래스 2번(wild_boar, 멧돼지)만 동물로 탐지. 고라니·꿩도 쓰려면 'water_deer', 'pheasant' 를 넣기
-ANIMAL_NAMES = ('wild_boar',)
+# shortcut: 시험을 위해 멧돼지(2)와 시연용 곰인형(4)만 동물로 탐지. 고라니·꿩도 쓰려면 'water_deer', 'pheasant' 를 넣기
+ANIMAL_NAMES = ('wild_boar', 'teddy_bear')
 # shortcut: 시험을 위해 사람 모델을 끔 → 사람을 봐도 차가 서지 않음(SAFE-03, SAFE-06 꺼짐). 사람 근처에서 주행하기 전에 True 로
 # 꺼져 있으면 동물 모델의 person 클래스로 사람 상자만 화면에 그리고, 정지·자극 판단(lastPerson)에는 쓰지 않습니다.
 PERSON_ON = False

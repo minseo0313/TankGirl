@@ -17,7 +17,7 @@
 #   마우스로 끌기  상자 그리기 (지금 고른 클래스로)
 #   또는 클릭 2번  한 모서리 클릭 → 반대 모서리 클릭 (끌기가 안 되는 VNC, 터치패드용). 오른쪽 클릭 = 취소
 #   --debug        마우스 신호를 터미널에 출력 (상자가 안 그려질 때 원인 확인)
-#   [0]~[3]        클래스 고르기: 0 person(사람)  1 water_deer(고라니)  2 wild_boar(멧돼지)  3 pheasant(꿩)
+#   [0]~[4]        클래스 고르기: 0 person(사람)  1 water_deer(고라니)  2 wild_boar(멧돼지)  3 pheasant(꿩)  4 teddy_bear(시연용 곰인형)
 #   [Z]            마지막 상자 지우기         [C] 이 사진 상자 모두 지우기
 #   [Space] [N]    저장하고 다음 사진         [B] 저장하고 이전 사진
 #   [E]            "동물 없음(배경)"으로 저장하고 다음
@@ -36,9 +36,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))   # 공용 모듈은 tankgirl/lib/
 import paths                    # 데이터 폴더 위치: gtank.py 가 저장한 곳을 그대로 읽음
 
-# 학습 클래스 순서: models/detection/datasets/animals/data.yaml, 라즈베리파이 animal_yolo26n_ncnn_model 과 같아야 합니다
-CLASSES = ('person', 'water_deer', 'wild_boar', 'pheasant')
-COLORS = ((0, 215, 255), (60, 220, 60), (60, 60, 255), (255, 160, 60))   # BGR: 사람 노랑, 고라니 초록, 멧돼지 빨강, 꿩 파랑
+# 학습 클래스 순서: models/detection/train_colab.ipynb 의 CLASSES, 라즈베리파이 animal_yolo26n_ncnn_model 과 같아야 합니다
+CLASSES = ('person', 'water_deer', 'wild_boar', 'pheasant', 'teddy_bear')
+COLORS = ((0, 215, 255), (60, 220, 60), (60, 60, 255), (255, 160, 60), (200, 80, 200))   # BGR: 사람 노랑, 고라니 초록, 멧돼지 빨강, 꿩 파랑, 곰인형 보라
 RAW_DIR = Path(paths.DETECT_RAW_DIR)
 DELETED_DIR = Path(paths.DETECT_DELETED_DIR)
 ZIP_PREFIX = 'pi_'              # zip 안 파일 이름 앞에 붙임: PC 데이터셋(coco_, lila_ 등)에 합쳐도 겹치지 않고 출처가 보임
@@ -324,7 +324,7 @@ def selfTest():
         assert readLabels(imgs[0], 640, 480) == ([(1, 10, 10, 100, 100), (0, 200, 50, 300, 400)], True)
         assert readLabels(imgs[9], 640, 480) == ([], False)
         done, empty, todo, counts = summary(imgs)
-        assert (done, empty, todo, counts) == (9, 1, 1, [1, 1, 7, 0]), (done, empty, todo, counts)
+        assert (done, empty, todo, counts) == (9, 1, 1, [1, 1, 7, 0, 0]), (done, empty, todo, counts)
         out = Path(t) / 'yolo_dataset.zip'
         n = makeZip(Path(t) / 'yolo_raw', out)
         assert n == {'train': 6, 'val': 2, 'test': 1}, n                     # 9장 → 7:2:1

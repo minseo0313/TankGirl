@@ -6,7 +6,7 @@ from collections import Counter
 from PIL import Image
 
 root = sys.argv[1]
-NAMES = {"0": "person", "1": "water_deer", "2": "wild_boar", "3": "pheasant"}
+NAMES = {"0": "person", "1": "water_deer", "2": "wild_boar", "3": "pheasant", "4": "teddy_bear"}
 
 def is_color(path):
     im = Image.open(path).convert("RGB")
