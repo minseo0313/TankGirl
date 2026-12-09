@@ -152,7 +152,7 @@ python tankgirl\models\detection\inference\detect.py
 Colab 노트북 12번 셀이 같은 변환을 하고 폴더 이름까지 `animal_yolo26n_ncnn_model` 로 맞춰 줍니다. PC 에서 직접 바꿀 때는:
 
 ```powershell
-yolo export model="tankgirl\models\detection\runs\train\animal_detection\weights\best.pt" format=ncnn imgsz=640
+yolo export model="tankgirl\models\detection\runs\train\animal_detection\weights\best.pt" format=ncnn imgsz=416
 ```
 
 - 생긴 `best_ncnn_model/` 폴더 이름을 `animal_yolo26n_ncnn_model` 로 바꿔 저장소의 `tankgirl/models/detection/` 에 있는 같은 이름 폴더와 바꿔 커밋·푸시하고, 라즈베리파이에서 `cd ~/TankGirl && git pull` 로 받습니다 (`lib/yolo_detect.py` 의 `ANIMAL_DIR`).

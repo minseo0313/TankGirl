@@ -19,9 +19,10 @@ import time
 PERSON_DIR = 'person_yolo26n_ncnn_model'      # COCO 사전학습 모델 (person 만 사용)
 ANIMAL_DIR = 'animal_yolo26n_ncnn_model'      # person·water_deer·wild_boar·pheasant·teddy_bear 5클래스 학습 모델
 PERSON_IMGSZ = 416                      # 모델을 만든 크기와 같아야 합니다 (metadata.yaml)
-ANIMAL_IMGSZ = 640
+ANIMAL_IMGSZ = 416                      # 640 과 test 재현율이 같고 계산은 약 42% (2026-12-09 비교)
 DETECT_CONF = 0.25                      # 이 신뢰도 이상만 탐지로 봅니다 (벤치마크와 같은 값)
 DETECT_MIN_GAP_SEC = 0.25               # 추론 사이 최소 간격: 쉬지 않고 돌면 4코어를 다 써서 주행·화면이 느려짐
+DETECT_OVERLAP_IOU = 0.5               # 동물 모델 상자끼리 이만큼 겹치면 같은 물체로 보고 하나만 남김 (곰인형이 person 으로도 잡혀서)
 DETECT_HOLD_SEC = 1.0                   # 마지막 탐지 후 이 시간 동안 탐지 상태를 유지 (한두 장 놓쳐도 깜빡이지 않게)
 # shortcut: 시험을 위해 멧돼지(2)와 시연용 곰인형(4)만 동물로 탐지. 고라니·꿩도 쓰려면 'water_deer', 'pheasant' 를 넣기
 ANIMAL_NAMES = ('wild_boar', 'teddy_bear')
@@ -36,6 +37,24 @@ def hasModels(modelDir):
 def detectState(now, lastPerson, lastAnimal, hold=DETECT_HOLD_SEC):
     '''마지막 탐지 시각으로 지금 (사람 있음, 동물 있음) 을 판단합니다.'''
     return (now - lastPerson < hold, now - lastAnimal < hold)
+
+def iou(a, b):
+    '''두 상자 (x1, y1, x2, y2, ...) 의 겹친 넓이 / 합친 넓이.'''
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    if w <= 0 or h <= 0:
+        return 0.0
+    inter = w * h
+    return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter)
+
+def oneBoxPerObject(boxes, overlap=DETECT_OVERLAP_IOU):
+    '''겹친 상자는 하나만 남깁니다: 동물이 사람보다 먼저, 같은 쪽끼리는 신뢰도가 높은 것.
+    (YOLO 는 클래스마다 따로 겹침을 정리해서 곰인형 하나에 teddy_bear 와 person 상자가 함께 나옴)'''
+    kept = []
+    for b in sorted(boxes, key=lambda b: (b[4] != 'person', b[5]), reverse=True):
+        if all(iou(b, k) < overlap for k in kept):
+            kept.append(b)
+    return kept
 
 class Detector:
     def __init__(self, modelDir):
@@ -103,7 +122,7 @@ class Detector:
                     continue
                 t0 = time.time()
                 boxes = ((self._predict(self.person, frame, self.personIds, PERSON_IMGSZ) if self.person else [])
-                         +self._predict(self.animal, frame, self.animalBoxIds, ANIMAL_IMGSZ))
+                         +oneBoxPerObject(self._predict(self.animal, frame, self.animalBoxIds, ANIMAL_IMGSZ)))
                 now = time.time()
                 with self.lock:
                     self.boxes = boxes
@@ -122,4 +141,11 @@ if __name__ == '__main__':
     assert detectState(10.0, 9.5, 0.0) == (True, False)    # 0.5초 전 사람 → 아직 있음
     assert detectState(10.0, 8.9, 9.9) == (False, True)    # 1.1초 전 사람 → 없음, 동물 있음
     assert detectState(10.0, 0.0, 0.0) == (False, False)   # 아무것도 본 적 없음
+    bear, ghost = (100, 100, 200, 300, 'teddy_bear', 0.6), (105, 95, 205, 310, 'person', 0.9)
+    assert oneBoxPerObject([ghost, bear]) == [bear]                       # 곰인형에 겹친 person 은 지움 (신뢰도가 더 높아도)
+    far = (400, 100, 500, 300, 'person', 0.7)
+    assert oneBoxPerObject([bear, far]) == [bear, far]                    # 떨어진 사람은 남김
+    boar = (100, 100, 200, 300, 'wild_boar', 0.4)
+    assert oneBoxPerObject([boar, bear]) == [bear]                        # 동물끼리 겹치면 신뢰도 높은 하나
+    assert oneBoxPerObject([]) == []
     print('yolo_detect 자체 점검 통과')
