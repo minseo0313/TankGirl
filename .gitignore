@@ -10,6 +10,8 @@ aicar/*/
 !aicar/script/
 !aicar/sounds/
 *.zip
+# label.py --zip 으로 만든 학습용 사진 묶음은 저장소에 보관
+!tankgirl/models/detection/data_zips/*.zip
 *.pickle
 *.pt
 
