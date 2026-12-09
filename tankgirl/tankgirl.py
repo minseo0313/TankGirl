@@ -13,7 +13,7 @@
 # D: ToF 거리감지 센서의 동작을 선택하거나 해지 합니다.
 # s: 신호등 인식을 켜거나 끕니다 (시작할 때는 꺼짐, 켜면 자율주행 중 적색 신호에서 정지). 소문자만: 대문자 S 는 방향키 → 와 같은 값.
 # H: 경적 소리 나게 합니다.
-# L: 전조등(Neopixel)을 켜거나 끕니다. 시작할 때는 꺼져 있고, 동물이 보여 멈추면 부저와 함께 켜집니다.
+# L: 전조등(Neopixel)을 켜거나 끕니다. 시작할 때는 꺼져 있고, 동물이 보이면 부저와 함께 켜집니다.
 # A: 전조등이 자동으로 점등 하거나 수동으로 점등 하도록 선택합니다 (시작할 때는 수동).
 #        자동 모드에서 CdS 빛감지 센서에 의하여 어두우면 전조등 On 밝으면 전조등 Off 됩니다.
 # [End]: 자율주행 종료합니다.
@@ -23,8 +23,8 @@
 # [Down]: 후진
 # K: 카메라 서보 계속 돌리기를 켜거나 끕니다 (시작할 때는 가만히 있음, 설정 SCAN_ON 이 켜져 있어야 함).
 # O, 0: YOLO 동물·사람 탐지를 켜거나 끕니다 (models/detection/ 안에 탐지 모델이 있을 때).
-#        사람이 보이면 정지(적색 신호와 같음), 사람 없이 동물만 보이면 정지하고 경적 한 번과 전조등.
-#        보이지 않게 되면 원래대로 주행합니다. 카메라 서보는 설정 SCAN_ON 이면 바퀴가 도는 동안만
+#        사람이 보이면 정지(적색 신호와 같음), 사람 없이 동물만 보이면 경적 한 번과 전조등.
+#        [G] 자율주행 중 동물이 보이면 자율주행을 풀고 정지(다시 가려면 [G]). 방향키 주행은 멈추지 않습니다. 카메라 서보는 설정 SCAN_ON 이면 바퀴가 도는 동안만
 #        위아래·좌우로 돌고(바퀴가 멈추면 그 자리에서 멈춤), SCAN_ON 을 끄면 정면(SERVO_CENTER)에 고정합니다.
 #
 #
@@ -979,13 +979,13 @@ def main():
                     cv.putText(viewWin, f'YOLO {inferMs:4d} mS', (560,20), cv.FONT_HERSHEY_COMPLEX_SMALL, 1, WHITE)
                 if personSeen:
                     cv.putText(viewWin, 'PERSON STOP', (300,250), cv.FONT_HERSHEY_COMPLEX_SMALL, 2, YELLOW)
-        # 사람 없이 동물만 보이면 멈추고 "빵" 한 번 + 전조등. 사라지면(DETECT_HOLD_SEC 뒤) 원래대로 주행 ----
+        # 사람 없이 동물만 보이면 "빵" 한 번 + 전조등. [G] 자율주행 중이면 자율주행을 풀고 정지 (아래 모터 부분) ----
         # 자동 대응(AUTO_SCARE)을 켜면 시나리오가 대신 함
         wasAnimalStop = animalStop
         animalStop = animalSeen and not personSeen and not SETTINGS['AUTO_SCARE']
         if animalStop and not wasAnimalStop:
             animalHornUntil = startCycle + ANIMAL_HORN_SEC
-            print('[탐지] 동물 → %s빵 + 전조등' % ('' if AUTOTANK else '정지, '))
+            print('[탐지] 동물 → 빵 + 전조등')
         elif wasAnimalStop and not animalStop:
             print('[탐지] 동물 사라짐 → 원래대로')
         # 사람이 보이면 자극 끄고 서보 멈춤 (SAFE-06 일부). 멈춰 있을 때만 동물 쪽 자동 조준 (AIM-02) ----
@@ -1080,9 +1080,12 @@ def main():
         cv.putText(viewWin, f'{mL:3d}', (15,340),cv.FONT_HERSHEY_COMPLEX_SMALL,1,WHITE)
         cv.putText(viewWin, f'{mR:3d}', (735,340),cv.FONT_HERSHEY_COMPLEX_SMALL,1,WHITE)
         # 자율 주행 모드에서 Red 신호(0 보다 큰 수)이거나 사람·동물이 보이면 정지. 사라지면 autoRun 그대로라 다시 주행 --
-        if signRedDelay > 0 or (animalStop and not AUTOTANK):   # autotank.py: 동물은 부저·라이트만, 바퀴는 계속
+        if signRedDelay > 0:
             if autoRun or preKey == 82:           # 자율주행 모드일 또는 커서 Up 키
                 mL = 0; mR = 0
+        if animalStop and autoRun:                # [G] 자율주행 중 동물: 자율주행을 풀고 정지, 다시 가려면 [G]. 방향키 주행은 안 멈춤
+            autoRun = False; preKey = ord(' '); mL = 0; mR = 0
+            print('[주행] 동물 → 자율주행 해제, [G] 로 다시 출발')
         if (personSeen or not cameraOk) and autoRun:   # 사람, 카메라 없음: 자율주행만 멈춤. 방향키 직접 주행은 그대로
             mL = 0; mR = 0
         # DC 모터 로그: 상태나 원인이 바뀔 때만 한 줄 (자율주행 중 조향으로 PWM 이 조금씩 바뀌는 건 안 찍음)

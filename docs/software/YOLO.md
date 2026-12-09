@@ -70,10 +70,11 @@ scp pi@<라즈베리파이 IP>:/home/pi/tankgirl/data/detect/boar_bear_1209_v1.z
 ## 4. 주행 + 탐지 (Pi)
 
 ```
-sudo python3 autotank.py wayA     # 자동: 고라니·멧돼지·꿩·곰인형을 보면 부저 + 전조등, 바퀴는 계속
+sudo python3 autotank.py wayA     # 자동: 고라니·멧돼지·꿩·곰인형을 보면 부저 + 전조등
 sudo python3 tankgirl.py wayA     # 기능 시험: 시작할 때 YOLO 사용 여부를 묻고, 멧돼지·곰인형만 탐지
 ```
 
+- 동물을 보면 두 파일 모두 부저 + 전조등. `G` 자율주행 중이면 자율주행을 풀고 정지하고, 다시 가려면 `G`를 누름. 방향키로 직접 몰 때는 멈추지 않음
 - 시작할 때 화면에 `YOLO LOADING`이 뜨고, 모델을 다 읽으면 탐지가 켜짐. 모델이 없거나 읽지 못하면 이유를 출력하고 주행만 함
 - 사람은 상자만 표시하고 정지·자극에는 쓰지 않음(`lib/yolo_detect.py`의 `PERSON_ON = False`)
 - 화면 오른쪽 위 `YOLO ... mS`가 탐지 1회 시간임. 탐지는 별도 스레드라 조향은 매 화면 계속됨
