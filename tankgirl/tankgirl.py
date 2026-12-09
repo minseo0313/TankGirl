@@ -1001,15 +1001,19 @@ def main():
                     cv.putText(viewWin, f'YOLO {inferMs:4d} mS', (560,20), cv.FONT_HERSHEY_COMPLEX_SMALL, 1, WHITE)
                 if personSeen:
                     cv.putText(viewWin, 'PERSON STOP', (300,250), cv.FONT_HERSHEY_COMPLEX_SMALL, 2, YELLOW)
-        # 사람 없이 동물만 보이면 보이는 동안 부저 + 전조등. [G] 자율주행 중이면 자율주행을 풀고 정지 (아래 모터 부분) ----
+        # 동물이 보이는 동안 부저 + 전조등 (아래 모터 부분에서 정지)
+        #   [G] 자율주행 중: 사람이 같이 보여도 부저, 바퀴 정지. 자율주행은 켜 둔 채라 동물이 사라지면 다시 출발
+        #   [G] 꺼짐(방향키·마우스): 사람 없이 동물만 보일 때 부저 + 전조등, 바퀴는 그대로
         # 자동 대응(AUTO_SCARE)을 켜면 시나리오가 대신 함
         wasAnimalStop = animalStop
-        animalStop = animalSeen and not personSeen and not SETTINGS['AUTO_SCARE']
+        animalStop = animalSeen and (autoRun or not personSeen) and not SETTINGS['AUTO_SCARE']
         if animalStop and not wasAnimalStop:
             animalHornUntil = startCycle + ANIMAL_HORN_SEC
-            print('[탐지] 동물 → 부저(보이는 동안) + 전조등')
+            if autoRun: print('[탐지] 동물 → [G] 자율주행 중: 바퀴 정지 + 부저(보이는 동안) + 전조등%s' % (' (사람도 보임)' if personSeen else ''))
+            else:       print('[탐지] 동물 → [G] 꺼짐: 부저(보이는 동안) + 전조등, 바퀴는 그대로')
         elif wasAnimalStop and not animalStop:
-            print('[탐지] 동물 사라짐 → 원래대로')
+            if not animalSeen: print('[탐지] 동물 사라짐 → 부저 끔%s' % (', [G] 자율주행 다시 출발' if autoRun else ''))
+            else:              print('[탐지] 동물 대응 끝 ← %s' % ('[G] 꺼짐 + 사람도 보임' if personSeen else '자동 대응(AUTO_SCARE) 켜짐'))
         # 사람이 보이면 자극 끄고 서보 멈춤 (SAFE-06 일부). 멈춰 있을 때만 동물 쪽 자동 조준 (AIM-02) ----
         # 탐지가 꺼졌거나 오류로 멈추면 사람을 확인할 수 없으므로 자극을 끔 (SAFE-08 일부)
         detectOk = DETECT_ON and detector is not None and detector.error is None and not detector.loading
@@ -1110,9 +1114,8 @@ def main():
         if signRedDelay > 0:
             if autoRun or preKey == 82 or mouseDrive:   # 자율주행 모드, 커서 Up 키, 마우스 주행
                 mL = 0; mR = 0
-        if animalStop and autoRun:                # [G] 자율주행 중 동물: 자율주행을 풀고 정지, 다시 가려면 [G]. 방향키 주행은 안 멈춤
-            autoRun = False; preKey = ord(' '); mL = 0; mR = 0
-            print('[주행] 동물 → 자율주행 해제, [G] 로 다시 출발')
+        if animalStop and autoRun:                # [G] 자율주행 중 동물: 정지. autoRun 은 그대로라 사라지면 다시 출발. 방향키·마우스 주행은 안 멈춤
+            mL = 0; mR = 0
         if (personSeen or not cameraOk) and autoRun:   # 사람, 카메라 없음: 자율주행만 멈춤. 방향키 직접 주행은 그대로
             mL = 0; mR = 0
         # DC 모터 로그: 상태나 원인이 바뀔 때만 한 줄 (자율주행 중 조향으로 PWM 이 조금씩 바뀌는 건 안 찍음)
@@ -1120,8 +1123,8 @@ def main():
             state = '정지'
             if not (autoRun or preKey == 82 or mouseDrive): why = '정지 상태 ([Space]·방향키·시작)'
             elif not cameraOk: why = '카메라 없음'
+            elif animalStop and autoRun: why = '동물 (사라지면 다시 출발)'
             elif personSeen and autoRun: why = '사람'
-            elif animalStop: why = '동물'
             elif signRedDelay > 0: why = '거리 정지 거리 안' if distZone == 'stop' else '적색 신호 / 재출발 대기'
             else: why = '시나리오 실행 중' if scenarioRun is not None and not scenarioRun.done else '알 수 없음'
         else:
