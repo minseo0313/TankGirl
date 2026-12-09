@@ -58,7 +58,13 @@ python -I tankgirl\models\detection\data_tools\color_table.py tankgirl\models\de
 3. **노트북 열기.** https://colab.research.google.com → `파일 > 노트북 열기` (`Ctrl+O`) → `업로드` 탭 → `tankgirl/models/detection/train_colab.ipynb`. 드라이브에 zip 을 올린 계정과 같은 계정으로 로그인합니다. 업로드한 노트북은 드라이브 `Colab Notebooks/` 에 사본이 남으니 다음부터는 거기서 엽니다.
 4. **GPU 켜기.** `런타임 > 런타임 유형 변경 > T4 GPU`.
 5. **실행.** 위 셀부터 차례로 (또는 `런타임 > 모두 실행`). 드라이브 접근을 물으면 같은 계정으로 허용합니다.
-6. **결과 받기.** 8번 셀이 `MyDrive/animal_detection_result.zip` 으로 백업하고, 9번 셀이 PC 로 내려받습니다.
+6. **결과 받기.** 8번 셀이 클래스별 test 점수를, 9번 셀이 `MyDrive/animal_detection_result.zip` 백업을, 10번 셀이 PC 로 내려받기를, 11번 셀이 Pi 용 NCNN 모델 `MyDrive/animal_yolo26n_ncnn_model.zip` 을 만듭니다 (5절).
+
+### 추가 학습 (지난 모델에서 이어 배우기)
+
+- 지난 결과 zip 의 `weights/best.pt` 를 드라이브 `MyDrive/best.pt` 로 올리면 6번 셀이 그 가중치에서 50 에폭 학습함 (`START_WEIGHTS`). 없으면 `yolo26n.pt` 로 100 에폭 처음부터 학습함
+- 데이터셋은 새 사진만이 아니라 기존 사진과 합친 `animals` 전체를 씀. 새 사진만으로 학습하면 다른 클래스를 잊음
+- Pi 에서 모은 사진 묶음은 `data_zips/` 에 있음. 합치는 순서는 [tankgirl/README.md](../../README.md) 3절 4단계
 
 ### 중간에 멈췄다가 이어서 학습하기
 
@@ -68,7 +74,7 @@ YOLO 는 에폭마다 `weights/last.pt` 를 저장합니다. 노트북 기본값
 RUNS_DIR = "/content/drive/MyDrive/runs/train"
 ```
 
-끊긴 뒤에는 런타임 다시 연결 → GPU 확인 → 2~5번 셀(드라이브 연결, 압축 풀기, 설치) 다시 실행 → 학습 셀 **대신** 아래를 실행합니다. 학습 셀을 다시 돌리면 `animal_detection2` 로 처음부터 시작합니다.
+끊긴 뒤에는 런타임 다시 연결 → GPU 확인 → 2~5번 셀(드라이브 연결, 압축 풀기, 설치) 다시 실행 → 학습 셀 **대신** 아래를 실행합니다. 학습 셀을 다시 돌리면 같은 `animal_detection` 폴더에 처음부터 다시 학습합니다.
 
 ```python
 from ultralytics import YOLO
@@ -76,7 +82,7 @@ model = YOLO("/content/drive/MyDrive/runs/train/animal_detection/weights/last.pt
 model.train(resume=True)
 ```
 
-`RUNS_DIR` 을 드라이브로 바꿨다면 결과가 이미 드라이브에 있으므로 8번 셀(백업)은 건너뛰어도 됩니다. 단 9번 셀(내려받기)은 8번 셀이 만든 zip 을 받으므로 8번 없이 실행하면 오류가 납니다.
+`RUNS_DIR` 을 드라이브로 바꿨다면 결과가 이미 드라이브에 있으므로 9번 셀(백업)은 건너뛰어도 됩니다. 단 10번 셀(내려받기)은 9번 셀이 만든 zip 을 받으므로 9번 없이 실행하면 오류가 납니다.
 
 ## 3. 결과 zip 쓰기
 
@@ -140,11 +146,13 @@ python tankgirl\models\detection\inference\detect.py
 
 **Pi 용 NCNN 으로 변환**
 
+Colab 노트북 11번 셀이 같은 변환을 하고 폴더 이름까지 `animal_yolo26n_ncnn_model` 로 맞춰 줍니다. PC 에서 직접 바꿀 때는:
+
 ```powershell
 yolo export model="tankgirl\models\detection\runs\train\animal_detection\weights\best.pt" format=ncnn imgsz=640
 ```
 
-- 생긴 `best_ncnn_model/` 폴더 이름을 `animal_yolo26n_ncnn_model` 로 바꿔 라즈베리파이의 `~/tankgirl/models/detection/` 에 있는 같은 이름 폴더와 바꿉니다 (`lib/yolo_detect.py` 의 `ANIMAL_DIR`).
+- 생긴 `best_ncnn_model/` 폴더 이름을 `animal_yolo26n_ncnn_model` 로 바꿔 저장소의 `tankgirl/models/detection/` 에 있는 같은 이름 폴더와 바꿔 커밋·푸시하고, 라즈베리파이에서 `cd ~/TankGirl && git pull` 로 받습니다 (`lib/yolo_detect.py` 의 `ANIMAL_DIR`).
 - 클래스는 `person / water_deer / wild_boar / pheasant` 4개이고, `label.py` 의 `CLASSES` 와 같은 순서입니다.
 - Pi 추론 시간은 `benchmark/dual_ncnn_pi_benchmark.py` 로 잽니다 (`--source images --images <사진 폴더>`, 결과는 `benchmark/results/`).
 
