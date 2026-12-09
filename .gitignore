@@ -24,8 +24,8 @@ Thumbs.db
 # YOLO 벤치마크 결과
 tankgirl/models/detection/benchmark/results/
 
-# tankgirl 모델 파일 (탐지: detect_models.zip 을 tankgirl/models/detection/ 에 풀어 씀)
-tankgirl/models/detection/*_ncnn_model/
+# tankgirl 모델 파일: 탐지 모델(*_ncnn_model/)은 실행에 필요해 저장소에 넣고, 학습 자료·결과는 넣지 않음
+tankgirl/models/detection/*_ncnn_model/model_ncnn.py
 tankgirl/models/detection/datasets/
 tankgirl/models/detection/runs/
 tankgirl/runtime/

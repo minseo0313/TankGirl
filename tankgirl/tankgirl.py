@@ -1309,7 +1309,7 @@ if __name__ == '__main__':
     else:
         print('\n학습 모델 파일 _%s_*.pt 이 없습니다 → 수동 조작만 합니다.\n' % imageDir)
         modelFile = 'Manual Mode'
-    # YOLO 탐지 모델: tankgirl.py 옆 models/detection/ 폴더 (detect_models.zip 을 풀어 둔 곳) ----------------
+    # YOLO 탐지 모델: tankgirl.py 옆 models/detection/ 폴더 (저장소에 포함) ----------------
     detector = None
     yoloDir = paths.MODEL_DETECT_DIR
     if not useYolo:

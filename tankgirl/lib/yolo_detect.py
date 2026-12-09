@@ -6,7 +6,7 @@
 # 주행 루프는 submit() 으로 최신 화면만 넘기고 기다리지 않으므로 조향이 늦어지지 않습니다.
 # 탐지가 주행보다 느리면 그 사이 화면은 건너뜁니다.
 #
-# 모델 폴더는 detect_models.zip 을 tankgirl/models/detection/ 에 풀어 둡니다
+# 모델 폴더는 저장소의 tankgirl/models/detection/ 에 있습니다 (새로 학습하면 detect_models.zip 을 거기에 풀어 덮어씀)
 # (폴더 이름은 PERSON_DIR, ANIMAL_DIR 과 같아야 합니다).
 #
 # 자체 점검: python3 yolo_detect.py  (모델·ultralytics 없이 탐지 상태 판단만 확인)
