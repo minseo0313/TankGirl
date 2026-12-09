@@ -7,7 +7,8 @@
 # $ python tankgirl.py <이미지 디렉터리>
 # 
 #
-# G, [Home]: 자율 주행을 시작합니다.
+# G, [Home]: 동물 정지 모드를 켜고 자율 주행을 시작합니다. 한 번 더 누르면 모드를 끕니다 (자율주행 중이면 자율주행도 멈춤).
+#        모드가 켜져 있으면 방향키·마우스로 달려도 동물이 보이는 동안 정지 + 부저, 사라지면 하던 주행을 이어 갑니다.
 # X, [Esc]: 주행을 종료하고 시스템(Command Window)으로 복귀합니다.
 # C: 화면의 보여지는 정보를 최소화 하거나 최대로 보여 줍니다.
 # D: ToF 거리감지 센서의 동작을 선택하거나 해지 합니다.
@@ -22,11 +23,11 @@
 # [Right]: 제자리 우회전
 # [Down]: 후진
 # 마우스 왼쪽 클릭: 마우스 주행 시작. 커서가 화면 가운데면 직진, 왼쪽·오른쪽이면 그쪽으로 돎 (속도 RUN_SPEED).
-#        오른쪽 클릭, [Space], 방향키, [G] 로 끝남. 장애물에서는 멈추고, 동물을 봐도 멈추지 않음 (방향키와 같음).
+#        오른쪽 클릭, [Space], 방향키, [G](모드를 켤 때) 로 끝남. 장애물에서는 멈추고, 동물은 [G] 모드가 켜져 있을 때만 멈춤 (방향키와 같음).
 # K: 카메라 서보 계속 돌리기를 켜거나 끕니다 (시작할 때는 가만히 있음, 설정 SCAN_ON 이 켜져 있어야 함).
 # O, 0: YOLO 동물·사람 탐지를 켜거나 끕니다 (models/detection/ 안에 탐지 모델이 있을 때).
 #        사람이 보이면 정지(적색 신호와 같음), 사람 없이 동물만 보이면 보이는 동안 경적과 전조등.
-#        [G] 자율주행 중 동물이 보이면 자율주행을 풀고 정지(다시 가려면 [G]). 방향키 주행은 멈추지 않습니다. 카메라 서보는 설정 SCAN_ON 이면 바퀴가 도는 동안만
+#        [G] 모드가 켜져 있으면 어느 주행이든 동물이 보이는 동안 정지, 꺼져 있으면 멈추지 않습니다. 카메라 서보는 설정 SCAN_ON 이면 바퀴가 도는 동안만
 #        위아래·좌우로 돌고(바퀴가 멈추면 그 자리에서 멈춤), SCAN_ON 을 끄면 정면(SERVO_CENTER)에 고정합니다.
 #
 #
@@ -794,6 +795,7 @@ def main():
     # 변수 초기 설정
     VIEW_FLAG = True             # 화면 표시 모드
     autoRun = False              # 자동차 동작 상태 (True:자율주행 False:정지)
+    guardOn = False              # [G] 동물 정지 모드: 켜져 있으면 자율주행·방향키·마우스 어느 주행이든 동물이 보이면 정지 ([G] 다시 누르면 끔)
     BLINK_LEFT = False           # 왼쪽 깜빡이
     BLINK_RIGHT = False          # 오른쪽 깜빡이
     TOF_FLAG = False             # 거리 감지 센서 동작 상태
@@ -805,7 +807,7 @@ def main():
     mouseDrive = False           # 마우스 주행 중 (왼쪽 클릭으로 켜고, 오른쪽 클릭·[Space]·방향키·[G] 로 끔)
     cv.setMouseCallback('Out', onMouse)
     motorLog = None              # 지난번 [DC] 로그 (상태, 원인). 바뀔 때만 한 줄
-    autoLog = False              # 지난번 [G] 자율주행 로그 (켬/끔). 바뀔 때만 한 줄
+    guardLog = False             # 지난번 [G] 동물 정지 모드 로그 (켬/끔). 바뀔 때만 한 줄
     distance = None              # 마지막 거리 (mm). 거리 센서가 꺼져 있으면 None
     distLogTime = 0.0            # 마지막 [거리] 주기 로그 시각
     buzzerOn = False             # 지난 프레임 부저 상태 (켜고 끌 때만 로그)
@@ -1003,17 +1005,17 @@ def main():
                 if personSeen:
                     cv.putText(viewWin, 'PERSON STOP', (300,250), cv.FONT_HERSHEY_COMPLEX_SMALL, 2, YELLOW)
         # 동물이 보이는 동안 부저 + 전조등 (아래 모터 부분에서 정지)
-        #   [G] 자율주행 중: 사람이 같이 보여도 부저, 바퀴 정지. 자율주행은 켜 둔 채라 동물이 사라지면 다시 출발
-        #   [G] 꺼짐(방향키·마우스): 사람 없이 동물만 보일 때 부저 + 전조등, 바퀴는 그대로
+        #   [G] 동물 정지 모드 켬: 자율주행·방향키·마우스 어느 주행이든 사람이 같이 보여도 부저, 바퀴 정지. 동물이 사라지면 하던 주행을 이어 감
+        #   [G] 꺼짐: 사람 없이 동물만 보일 때 부저 + 전조등, 바퀴는 그대로
         # 자동 대응(AUTO_SCARE)을 켜면 시나리오가 대신 함
         wasAnimalStop = animalStop
-        animalStop = animalSeen and (autoRun or not personSeen) and not SETTINGS['AUTO_SCARE']
+        animalStop = animalSeen and (guardOn or not personSeen) and not SETTINGS['AUTO_SCARE']
         if animalStop and not wasAnimalStop:
             animalHornUntil = startCycle + ANIMAL_HORN_SEC
-            if autoRun: print('[탐지] 동물 → [G] 자율주행 중: 바퀴 정지 + 부저(보이는 동안) + 전조등%s' % (' (사람도 보임)' if personSeen else ''))
+            if guardOn: print('[탐지] 동물 → [G] 모드: 바퀴 정지 + 부저(보이는 동안) + 전조등%s' % (' (사람도 보임)' if personSeen else ''))
             else:       print('[탐지] 동물 → [G] 꺼짐: 부저(보이는 동안) + 전조등, 바퀴는 그대로')
         elif wasAnimalStop and not animalStop:
-            if not animalSeen: print('[탐지] 동물 사라짐 → 부저 끔%s' % (', [G] 자율주행 다시 출발' if autoRun else ''))
+            if not animalSeen: print('[탐지] 동물 사라짐 → 부저 끔%s' % (', [G] 모드: 하던 주행 이어 감' if guardOn else ''))
             else:              print('[탐지] 동물 대응 끝 ← %s' % ('[G] 꺼짐 + 사람도 보임' if personSeen else '자동 대응(AUTO_SCARE) 켜짐'))
         # 사람이 보이면 자극 끄고 서보 멈춤 (SAFE-06 일부). 멈춰 있을 때만 동물 쪽 자동 조준 (AIM-02) ----
         # 탐지가 꺼졌거나 오류로 멈추면 사람을 확인할 수 없으므로 자극을 끔 (SAFE-08 일부)
@@ -1115,16 +1117,17 @@ def main():
         if signRedDelay > 0:
             if autoRun or preKey == 82 or mouseDrive:   # 자율주행 모드, 커서 Up 키, 마우스 주행
                 mL = 0; mR = 0
-        if animalStop and autoRun:                # [G] 자율주행 중 동물: 정지. autoRun 은 그대로라 사라지면 다시 출발. 방향키·마우스 주행은 안 멈춤
-            mL = 0; mR = 0
+        # [G] 모드 중 동물: 모터에만 0 을 보냄. mL, mR 은 그대로 두어 동물이 사라지면 방향키 주행도 이어 감 (자율주행·마우스는 매 프레임 다시 계산)
+        animalHold = animalStop and guardOn and (mL or mR)
         if (personSeen or not cameraOk) and autoRun:   # 사람, 카메라 없음: 자율주행만 멈춤. 방향키 직접 주행은 그대로
             mL = 0; mR = 0
         # DC 모터 로그: 상태나 원인이 바뀔 때만 한 줄 (자율주행 중 조향으로 PWM 이 조금씩 바뀌는 건 안 찍음)
-        if mL == 0 and mR == 0:
+        if animalHold:
+            state, why = '정지', '동물 ([G] 모드, 사라지면 이어 감)'
+        elif mL == 0 and mR == 0:
             state = '정지'
             if not (autoRun or preKey == 82 or mouseDrive): why = '정지 상태 ([Space]·방향키·시작)'
             elif not cameraOk: why = '카메라 없음'
-            elif animalStop and autoRun: why = '동물 (사라지면 다시 출발)'
             elif personSeen and autoRun: why = '사람'
             elif signRedDelay > 0: why = '거리 정지 거리 안' if distZone == 'stop' else '적색 신호 / 재출발 대기'
             else: why = '시나리오 실행 중' if scenarioRun is not None and not scenarioRun.done else '알 수 없음'
@@ -1135,7 +1138,8 @@ def main():
             print('[DC] %s ← %s (왼쪽 %d, 오른쪽 %d%s)' % (state, why, mL, mR, '' if distance is None else ', 거리 %dmm' % distance))
             motorLog = (state, why)
         # 왼쪽 모터, 오른쪽 모터 동작 -----------------------------------------------------------
-        motorRun(mL, mR)                          # PWM 값 지정 
+        if animalHold: motorRun(0, 0)             # [G] 모드 동물 정지
+        else: motorRun(mL, mR)                    # PWM 값 지정 
         # 깜빡이 설정 -------------------------------------------------------------------------
         if preKey == 84: pass                     # Backward Key
         else:
@@ -1153,8 +1157,12 @@ def main():
         # print(hex(keyBoard), keyBoard)
         if keyBoard == 0x1B or keyBoard == 0x09 or keyBoard == ord('x') or keyBoard == ord('X'):
             break                                             # ESC, TAB, X 프로그램 종료
-        elif keyBoard == 80 or keyBoard == ord('g') or keyBoard == ord('G'): # Home, G 자율 주행 시작
-            autoRun = True; signRedDelay = 0; preKey = 80; mouseDrive = False
+        elif keyBoard == 80 or keyBoard == ord('g') or keyBoard == ord('G'): # Home, G: 동물 정지 모드 켬 + 자율 주행 시작 / 한 번 더 누르면 끔
+            if guardOn:
+                guardOn = False
+                if autoRun: autoRun = False; preKey = ord(' '); mL = 0; mR = 0   # 자율주행 중이면 자율주행도 멈춤. 방향키·마우스 주행은 그대로
+            else:
+                guardOn = True; autoRun = True; signRedDelay = 0; preKey = 80; mouseDrive = False
         elif keyBoard == ord('c') or keyBoard == ord('C'):    # 카메라, 신호등 영역 표시
             VIEW_FLAG = not VIEW_FLAG
         elif keyBoard == ord('h') or keyBoard == ord('H'):    # 경적
@@ -1222,11 +1230,12 @@ def main():
             autoRun = False; preKey = ord(' '); signRedDelay = 0; GPIO.output(MUSIC,GPIO.LOW); mouseDrive = True
         elif click == 'R':
             mouseDrive = False; mL = 0; mR = 0
-        # [G] 자율주행 켬/끔 로그: G, Space, 방향키, 마우스, 카메라 없음, 시나리오 어디서 바뀌어도 한 곳에서 한 줄
-        if autoRun != autoLog:
-            print('[주행] [G] 자율주행 %s' % ('켬 → 동물이 보이면 정지 + 부저' if autoRun else '끔 → 동물을 봐도 멈추지 않음 (부저만)'))
-            if autoRun and not MODEL_FILE: print('  주의: 주행 모델(.pt)이 없어 조향하지 않습니다 (바퀴는 그 전 값 그대로)')
-            autoLog = autoRun
+        # [G] 동물 정지 모드 켬/끔 로그 (방향키·마우스·Space 로 주행을 바꿔도 모드는 그대로)
+        if guardOn != guardLog:
+            print('[주행] [G] 동물 정지 모드 %s' % ('켬 + 자율주행 시작 → 자율주행·방향키·마우스 모두 동물이 보이면 정지 + 부저' if guardOn
+                                             else '끔 → 동물을 봐도 멈추지 않음 (부저만)'))
+            if guardOn and not MODEL_FILE: print('  주의: 주행 모델(.pt)이 없어 자율주행 조향을 하지 않습니다 (방향키·마우스로 주행)')
+            guardLog = guardOn
         # 서보모터 조작 (servo1 = 1 왼쪽 / 2 오른쪽 / 3 정면, servo2 = Q 왼쪽 / W 오른쪽 / E 정면, 한 번 더 누르면 멈춤) -------------------------------------
         # 숫자 키패드(NumLock)는 0xB0~0xB9 로 입력되므로 숫자열 키와 함께 확인합니다.
         servoKey = keyBoard & 0xFF                # tankgirl.py 는 키 값을 거르지 않으므로 하위 8비트만 비교
