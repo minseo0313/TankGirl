@@ -21,6 +21,8 @@
 # [Left]: 제자리 좌회전
 # [Right]: 제자리 우회전
 # [Down]: 후진
+# 마우스 왼쪽 클릭: 마우스 주행 시작. 커서가 화면 가운데면 직진, 왼쪽·오른쪽이면 그쪽으로 돎 (속도 RUN_SPEED).
+#        오른쪽 클릭, [Space], 방향키, [G] 로 끝남. 장애물에서는 멈추고, 동물을 봐도 멈추지 않음 (방향키와 같음).
 # K: 카메라 서보 계속 돌리기를 켜거나 끕니다 (시작할 때는 가만히 있음, 설정 SCAN_ON 이 켜져 있어야 함).
 # O, 0: YOLO 동물·사람 탐지를 켜거나 끕니다 (models/detection/ 안에 탐지 모델이 있을 때).
 #        사람이 보이면 정지(적색 신호와 같음), 사람 없이 동물만 보이면 경적 한 번과 전조등.
@@ -201,6 +203,14 @@ SERVO2_MAX = 270
 SERVO2_CENTER = 180     # 서보모터 2 기준 각도 (설정 PAN_CENTER 와 같게)
 SERVO_STEP = 10         # "10도" 키 1회 회전량 (도)
 ARROW_PWM = {82: (80, 80), 84: (-70, -70), 81: (-70, 70), 83: (70, -70)}   # 방향키 ↑ ↓ ← → 의 (왼쪽, 오른쪽) 모터 PWM
+MOUSE_TURN_GAIN = 0.15                # 마우스 주행: 화면 가운데에서 1px 멀어질 때 좌우 PWM 차이 (gtank.py defMotorAngle 와 같음)
+mouseIn = {'x': 400, 'click': None}   # 마우스 콜백이 쓰고 main 루프가 읽음 (x 는 800x480 기준)
+
+def onMouse(event, x, y, flags, param):
+    '''왼쪽 클릭 = 마우스 주행 시작, 오른쪽 클릭 = 정지 (gtank.py 와 같은 조작). 모터는 main 루프가 움직입니다.'''
+    mouseIn['x'] = min(799, max(0, x * 800 // DISPLAY_X))
+    if event == cv.EVENT_LBUTTONDOWN: mouseIn['click'] = 'L'
+    elif event == cv.EVENT_RBUTTONDOWN: mouseIn['click'] = 'R'
 SERVO1_KEYS = ((ord('1'), 0xB1), (ord('2'), 0xB2))   # 서보 1 왼쪽·오른쪽 계속 (숫자열, 숫자 키패드)
 SERVO2_KEYS = ((ord('q'),), (ord('w'),))             # 서보 2 왼쪽·오른쪽 계속
 SERVO_SWEEP_STEP = 2    # "계속" 키를 누른 뒤 화면 1장(루프 1회)마다 움직이는 각도 (약 1초에 60도)
@@ -782,6 +792,8 @@ def main():
     YUV = False                  # NVIDIA Cell 디스프레이 모드
     CDS = 'NIGHT'                # CdS 의 상태기록 Day:밝음, Night:어두움 
     preKey = ord(' ')            # 차량 초기 상태를 정지 상태로 설정
+    mouseDrive = False           # 마우스 주행 중 (왼쪽 클릭으로 켜고, 오른쪽 클릭·[Space]·방향키·[G] 로 끔)
+    cv.setMouseCallback('Out', onMouse)
     motorLog = None              # 지난번 [DC] 로그 (상태, 원인). 바뀔 때만 한 줄
     distance = None              # 마지막 거리 (mm). 거리 센서가 꺼져 있으면 None
     distLogTime = 0.0            # 마지막 [거리] 주기 로그 시각
@@ -852,7 +864,7 @@ def main():
             frame = NO_CAMERA_FRAME
         if wasCameraOk and not cameraOk:               # 끊기는 순간 하던 동작을 모두 멈춤 ([Space] 와 같음 + 서보 정지)
             print('[카메라] 끊김 → 주행, 자극, 경적, 시나리오, 서보를 모두 멈춥니다 (직접 조작은 다시 가능)')
-            autoRun = False; preKey = ord(' '); mL = 0; mR = 0; GPIO.output(MUSIC,GPIO.LOW)
+            autoRun = False; preKey = ord(' '); mL = 0; mR = 0; GPIO.output(MUSIC,GPIO.LOW); mouseDrive = False
             stimulus.stop(); horn = 0
             if scenarioRun is not None:
                 runScenarioActions(scenarioRun.stop(time.time(), '카메라 끊김'), frame)
@@ -1026,7 +1038,7 @@ def main():
         if scenarioRun is None or scenarioRun.done:
             scenarioHorn = scenarioLamp = False          # 끝나거나 멈추면 부저, 전조등을 반드시 끔
         else:
-            autoRun = False; preKey = ord(' '); mL = 0; mR = 0
+            autoRun = False; preKey = ord(' '); mL = 0; mR = 0; mouseDrive = False
             if personSeen and scenarioAuto:              # 직접 시작한 시나리오는 사람이 보여도 계속
                 runScenarioActions(scenarioRun.stop(startCycle, '사람이 보임 (SAFE-06)'), frame)
             else:
@@ -1071,6 +1083,11 @@ def main():
                 cv.putText(viewWin, f'{angle:3d}', (260,380),cv.FONT_HERSHEY_COMPLEX_SMALL,6,WHITE)
             mL = RUN_SPEED + angle     # 왼쪽 모터 속도 값(PWM)
             mR = RUN_SPEED - angle     # 오른쪽 모터 속도 값(PWM) 
+        # 마우스 주행: 커서가 가운데면 직진, 왼쪽·오른쪽으로 갈수록 그쪽으로 돎 (속도는 RUN_SPEED) -----------------
+        if mouseDrive:
+            s = int((mouseIn['x'] - 400) * MOUSE_TURN_GAIN)
+            mL = max(-100, min(100, RUN_SPEED + s)); mR = max(-100, min(100, RUN_SPEED - s))
+            cv.line(viewWin, (mouseIn['x'], 250), (mouseIn['x'], 470), GREEN, 2)
         # 왼쪽 모터와 오른쪽 모터의 속도 크가 값(PWM)을 바 그래프로 표시 -----------------------------
         PWM_COLOR = RED if autoRun else GREEN          # 자율 주행 빨강, 수동 조정 초록
         for x, m in ((30, mL), (750, mR)):             # 왼쪽, 오른쪽 모터 PWM 막대 (YM 기준 위가 +)
@@ -1081,7 +1098,7 @@ def main():
         cv.putText(viewWin, f'{mR:3d}', (735,340),cv.FONT_HERSHEY_COMPLEX_SMALL,1,WHITE)
         # 자율 주행 모드에서 Red 신호(0 보다 큰 수)이거나 사람·동물이 보이면 정지. 사라지면 autoRun 그대로라 다시 주행 --
         if signRedDelay > 0:
-            if autoRun or preKey == 82:           # 자율주행 모드일 또는 커서 Up 키
+            if autoRun or preKey == 82 or mouseDrive:   # 자율주행 모드, 커서 Up 키, 마우스 주행
                 mL = 0; mR = 0
         if animalStop and autoRun:                # [G] 자율주행 중 동물: 자율주행을 풀고 정지, 다시 가려면 [G]. 방향키 주행은 안 멈춤
             autoRun = False; preKey = ord(' '); mL = 0; mR = 0
@@ -1091,15 +1108,15 @@ def main():
         # DC 모터 로그: 상태나 원인이 바뀔 때만 한 줄 (자율주행 중 조향으로 PWM 이 조금씩 바뀌는 건 안 찍음)
         if mL == 0 and mR == 0:
             state = '정지'
-            if not (autoRun or preKey == 82): why = '정지 상태 ([Space]·방향키·시작)'
+            if not (autoRun or preKey == 82 or mouseDrive): why = '정지 상태 ([Space]·방향키·시작)'
             elif not cameraOk: why = '카메라 없음'
             elif personSeen and autoRun: why = '사람'
             elif animalStop: why = '동물'
             elif signRedDelay > 0: why = '거리 정지 거리 안' if distZone == 'stop' else '적색 신호 / 재출발 대기'
             else: why = '시나리오 실행 중' if scenarioRun is not None and not scenarioRun.done else '알 수 없음'
         else:
-            state = '자율주행' if autoRun else {82: '전진', 84: '후진', 81: '좌회전', 83: '우회전'}.get(preKey, '수동')
-            why = '[G] 키' if autoRun else '방향키'
+            state = '자율주행' if autoRun else '마우스 주행' if mouseDrive else {82: '전진', 84: '후진', 81: '좌회전', 83: '우회전'}.get(preKey, '수동')
+            why = '[G] 키' if autoRun else '마우스' if mouseDrive else '방향키'
         if (state, why) != motorLog:
             print('[DC] %s ← %s (왼쪽 %d, 오른쪽 %d%s)' % (state, why, mL, mR, '' if distance is None else ', 거리 %dmm' % distance))
             motorLog = (state, why)
@@ -1123,7 +1140,7 @@ def main():
         if keyBoard == 0x1B or keyBoard == 0x09 or keyBoard == ord('x') or keyBoard == ord('X'):
             break                                             # ESC, TAB, X 프로그램 종료
         elif keyBoard == 80 or keyBoard == ord('g') or keyBoard == ord('G'): # Home, G 자율 주행 시작
-            autoRun = True; signRedDelay = 0; preKey = 80
+            autoRun = True; signRedDelay = 0; preKey = 80; mouseDrive = False
         elif keyBoard == ord('c') or keyBoard == ord('C'):    # 카메라, 신호등 영역 표시
             VIEW_FLAG = not VIEW_FLAG
         elif keyBoard == ord('h') or keyBoard == ord('H'):    # 경적
@@ -1172,7 +1189,7 @@ def main():
                 print('[탐지] %s' % ('켬' if DETECT_ON else '끔 → 동물 정지·사람 정지 안 함'))
         # 수동 차량 조정 ----------------------------------------------------------------------
         elif keyBoard in ARROW_PWM:                           # 방향키: 정지 상태면 움직이고, 움직이는 중이면 정지
-            autoRun = False 
+            autoRun = False; mouseDrive = False
             if preKey == ord(' '): 
                 (mL, mR), signRedDelay, preKey = ARROW_PWM[keyBoard], 0, keyBoard
                 if keyBoard == 84:                            # 후진
@@ -1181,11 +1198,16 @@ def main():
             else: 
                 preKey = ord(' '); mL = 0; mR = 0; GPIO.output(MUSIC,GPIO.LOW)
         elif keyBoard == ord(' ') or keyBoard == 87:          # [Spacd] [End]
-            autoRun = False; preKey = ord(' '); mL = 0; mR = 0; GPIO.output(MUSIC,GPIO.LOW)
+            autoRun = False; preKey = ord(' '); mL = 0; mR = 0; GPIO.output(MUSIC,GPIO.LOW); mouseDrive = False
             stimulus.stop(); horn = 0                         # 수동 정지는 자극, 경적도 끔 (SAFE-09 일부)
             if scenarioRun is not None:
                 runScenarioActions(scenarioRun.stop(time.time(), '[Space]'), frame)
             
+        click, mouseIn['click'] = mouseIn['click'], None     # 마우스 클릭 (콜백은 waitKey 안에서 불림)
+        if click == 'L' and cameraOk:
+            autoRun = False; preKey = ord(' '); signRedDelay = 0; GPIO.output(MUSIC,GPIO.LOW); mouseDrive = True
+        elif click == 'R':
+            mouseDrive = False; mL = 0; mR = 0
         # 서보모터 조작 (servo1 = 1 왼쪽 / 2 오른쪽 / 3 정면, servo2 = Q 왼쪽 / W 오른쪽 / E 정면, 한 번 더 누르면 멈춤) -------------------------------------
         # 숫자 키패드(NumLock)는 0xB0~0xB9 로 입력되므로 숫자열 키와 함께 확인합니다.
         servoKey = keyBoard & 0xFF                # tankgirl.py 는 키 값을 거르지 않으므로 하위 8비트만 비교

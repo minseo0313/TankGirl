@@ -45,7 +45,7 @@ tankgirl/
 | 사진 수집 | `sudo python3 gtank.py wayA` | 시작할 때 1 주행 / 2 탐지 선택, `M` 모드 전환, 방향키·마우스 주행, 마우스 왼쪽 두 번째 클릭 녹화, `p` 탐지 사진 1장, `X` 종료 |
 | 라벨링 | `python3 label.py` | `0`~`4` 클래스, 마우스로 상자, `Space` 다음, `E` 배경, `D` 치우기, `X` 종료 |
 | 학습용 zip | `python3 label.py --zip` | 이름을 물은 뒤 `data/detect/<이름>_<월일>_v<번호>.zip` 생성 |
-| 자동 동작 | `sudo python3 autotank.py wayA` | `G` 자율주행 시작, `Space` 정지, `X` 종료 |
+| 자동 동작 | `sudo python3 autotank.py wayA` | `G` 자율주행 시작, 마우스 왼쪽 클릭 마우스 주행(오른쪽 클릭 정지), `Space` 정지, `X` 종료 |
 | 기능 시험 | `sudo python3 tankgirl.py wayA` | 파일 머리 주석의 키 표 참고 |
 
 - `wayA`는 주행 프로젝트 이름. 주행 사진, 차선 영역, 주행 모델이 모두 `data/drive/wayA/`에 모임
