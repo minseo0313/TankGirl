@@ -103,7 +103,7 @@ aicar/<프로젝트>/
 | 모델 | 폴더 이름 | 입력 크기 | 쓰는 클래스 | 학습 |
 |------|-----------|-----------|-------------|------|
 | 사람 | `person_yolo26n_ncnn_model` | 416 | `person` | COCO 사전학습 그대로 (변환만) |
-| 동물 | `animal_yolo26n_ncnn_model` | 640 | `tankgirl.py`는 시험용으로 `wild_boar`, `teddy_bear`만, `autotank.py`는 `water_deer`, `wild_boar`, `pheasant`, `teddy_bear` (`ANIMAL_NAMES`) | 팀 데이터로 학습 |
+| 동물 | `animal_yolo26n_ncnn_model` | 416 | `tankgirl.py`, `autotank.py` 모두 `water_deer`, `wild_boar`, `pheasant`, `teddy_bear` (`lib/yolo_detect.py` `ANIMAL_NAMES`) | 팀 데이터로 학습 |
 
 클래스 번호와 이름 (`tankgirl/label.py`의 `CLASSES`, 학습 데이터셋 `data.yaml`):
 
@@ -124,7 +124,7 @@ aicar/<프로젝트>/
 
 | 바꾸는 것 | 고칠 곳 |
 |-----------|---------|
-| 클래스 추가, 이름 변경 | 데이터셋 `data.yaml`, `tankgirl/label.py` `CLASSES`·`COLORS`, `tankgirl/autotank.py`·`lib/yolo_detect.py` `ANIMAL_NAMES`, 규칙 README 5절 "목표 동물" |
+| 클래스 추가, 이름 변경 | 데이터셋 `data.yaml`, `tankgirl/label.py` `CLASSES`·`COLORS`, `lib/yolo_detect.py` `ANIMAL_NAMES`, 규칙 README 5절 "목표 동물" |
 | 입력 크기 | NCNN 변환 명령의 `imgsz`(`tankgirl/models/detection/README.md` 5절)와 `tankgirl/lib/yolo_detect.py` `ANIMAL_IMGSZ`, `PERSON_IMGSZ` |
 | 폴더 이름 | `tankgirl/lib/yolo_detect.py` `PERSON_DIR`, `ANIMAL_DIR`, `tankgirl/models/detection/README.md` 5절 |
 | 두 모델을 하나로 합침 | `aicar/yolo_detect.py` `Detector` 전체, 이 표 |

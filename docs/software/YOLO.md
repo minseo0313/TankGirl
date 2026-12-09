@@ -71,7 +71,7 @@ scp pi@<라즈베리파이 IP>:/home/pi/tankgirl/data/detect/boar_bear_1209_v1.z
 
 ```
 sudo python3 autotank.py wayA     # 자동: 고라니·멧돼지·꿩·곰인형을 보면 부저 + 전조등
-sudo python3 tankgirl.py wayA     # 기능 시험: 시작할 때 YOLO 사용 여부를 묻고, 멧돼지·곰인형만 탐지
+sudo python3 tankgirl.py wayA     # 기능 시험: 시작할 때 YOLO 사용 여부를 묻고, 같은 동물 4종 탐지
 ```
 
 - 동물이 보이는 동안 두 파일 모두 부저 + 전조등. `G` 자율주행 중이면 자율주행을 풀고 정지하고, 다시 가려면 `G`를 누름. 방향키로 직접 몰 때는 멈추지 않음

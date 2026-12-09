@@ -24,8 +24,7 @@ DETECT_CONF = 0.25                      # 이 신뢰도 이상만 탐지로 봅�
 DETECT_MIN_GAP_SEC = 0.25               # 추론 사이 최소 간격: 쉬지 않고 돌면 4코어를 다 써서 주행·화면이 느려짐
 DETECT_OVERLAP_IOU = 0.5               # 동물 모델 상자끼리 이만큼 겹치면 같은 물체로 보고 하나만 남김 (곰인형이 person 으로도 잡혀서)
 DETECT_HOLD_SEC = 1.0                   # 마지막 탐지 후 이 시간 동안 탐지 상태를 유지 (한두 장 놓쳐도 깜빡이지 않게)
-# shortcut: 시험을 위해 멧돼지(2)와 시연용 곰인형(4)만 동물로 탐지. 고라니·꿩도 쓰려면 'water_deer', 'pheasant' 를 넣기
-ANIMAL_NAMES = ('wild_boar', 'teddy_bear')
+ANIMAL_NAMES = ('water_deer', 'wild_boar', 'pheasant', 'teddy_bear')   # 동물로 보는 클래스: 학습한 동물 모두 + 시연용 곰인형 (person 제외)
 # shortcut: 시험을 위해 사람 모델을 끔 → 사람을 봐도 차가 서지 않음(SAFE-03, SAFE-06 꺼짐). 사람 근처에서 주행하기 전에 True 로
 # 꺼져 있으면 동물 모델의 person 클래스로 사람 상자만 화면에 그리고, 정지·자극 판단(lastPerson)에는 쓰지 않습니다.
 PERSON_ON = False

@@ -514,7 +514,6 @@
 2. 멧돼지가 계속 있는 상황
    - `AUTO_SCARE_COOLDOWN`이 지나기 전에는 다시 실행하지 않는다.
 3. 고라니만 있는 상황
-   - 지금은 클래스 2번만 동물로 탐지하므로 아무것도 하지 않는다.
-     - 고라니를 다시 쓰려면 `tankgirl/lib/yolo_detect.py`의 `ANIMAL_NAMES`에 `water_deer`를 넣는다.
+   - 고라니도 동물로 탐지함(`tankgirl/lib/yolo_detect.py`의 `ANIMAL_NAMES`, 2026-12-09 변경). 멧돼지와 같은 대응을 함
 4. 사람이 함께 보이는 상황
    - 시작하지 않고, 실행 중이면 바로 멈춰 부저와 전조등을 끈다.
