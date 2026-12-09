@@ -165,7 +165,7 @@
 #     (20) 수집 모드 (시작할 때 터미널에서 1 또는 2 를 고르고, 실행 중에는 [M] 으로 바꿈):
 #           $ sudo python3 gtank.py <프로젝트>   (주행 사진은 프로젝트 이름이 있어야 저장됨, 탐지 사진은 없어도 됨)
 #           1. 주행 이미지 수집: 차선 영역(사각형)만 잘라 200x66 으로 data/drive/<프로젝트>/ 에 저장 (자율주행 CNN 학습용)
-#           2. 객체 탐지 이미지 수집: 카메라 원본 640x480 을 data/detect/raw/<날짜>/ 에 저장 (label.py 로 라벨링)
+#           2. 객체 탐지 이미지 수집: 카메라 원본 640x480 을 data/detect/raw/<이름>_<월일>_v<번호>/ 에 저장 (label.py 로 라벨링)
 #              [M] 을 누르면 녹화를 멈추고 모드만 바뀝니다 (주행하면서 두 가지를 번갈아 모을 때)
 #              [P] 또는 마우스 가운데 버튼 = 1장, 마우스 왼쪽 버튼(녹화) = DETECT_SHOT_SEC 마다 1장, 오른쪽 버튼 = 멈춤
 #              고라니·멧돼지·꿩 모형이나 사람이 화면에 보일 때 찍습니다. 라벨링 후 models/detection/train_colab.ipynb 로 학습합니다.
@@ -221,6 +221,8 @@ mouseCtrlState = False      # 마우스에 의한 차량 주행및 조향 제어
 COLLECT_MODE = 'drive'      # 수집 모드: 'drive' 주행(차선 영역 200x66) / 'detect' 객체 탐지(원본 640x480). 시작할 때 고름
 DETECT_SHOT_SEC = 1.0       # 객체 탐지 모드 연속 촬영 간격 (초): 거의 같은 사진이 너무 많이 쌓이지 않게
 yoloCount = 0               # 이번 실행에서 저장한 객체 탐지 사진 수
+detectName = None           # 탐지 사진 이름 (시작할 때 입력, 없으면 paths.DETECT_NAME)
+yoloDir = None              # 이번 실행의 탐지 사진 폴더 <이름>_<월일>_v<번호> (첫 사진을 찍을 때 정함)
 REC_LOW_FORWARD_SPEED = 40  # 가변 차량속도/촬영시간 모드에서 녹화시 최저 모터 속도 (PWM 값)
 recTimeList = [recUnitTime*1,recUnitTime*2,recUnitTime*3,recUnitTime*4,
                recUnitTime*5,recUnitTime*6,recUnitTime*7,recUnitTime*8,
@@ -495,15 +497,17 @@ def servoSweepStep(servo, name):
         return
     servoMoveTo(servo, name, target, '', release=False)
 # YOLO Photo Function ----------------------------------------------------------------------
-YOLO_RAW_DIR = paths.DETECT_RAW_DIR   # YOLO 라벨링용 원본 사진: data/detect/raw/<날짜>/ (label.py 가 여기서 읽음)
+YOLO_RAW_DIR = paths.DETECT_RAW_DIR   # YOLO 라벨링용 원본 사진: data/detect/raw/<이름>_<월일>_v<번호>/ (label.py 가 여기서 읽음)
 
 def saveYoloShot(frame):
     '''객체 탐지 모드: 화면 표시가 그려지기 전의 카메라 원본(640x480)을 YOLO 라벨링용으로 저장합니다.'''
-    global yoloCount
-    d = os.path.join(YOLO_RAW_DIR, time.strftime('%Y%m%d'))
-    os.makedirs(d, exist_ok=True)
+    global yoloCount, yoloDir
+    if yoloDir is None:                # 실행마다 새 버전 폴더 하나 (예전 폴더에 섞이지 않게)
+        yoloDir = os.path.join(YOLO_RAW_DIR, paths.versionName(YOLO_RAW_DIR, detectName or paths.DETECT_NAME))
+        print('[YOLO 사진] 이번 실행의 사진 폴더: %s' % yoloDir)
+    os.makedirs(yoloDir, exist_ok=True)
     t = time.time()
-    path = os.path.join(d, time.strftime('%H%M%S', time.localtime(t)) + '_%03d.jpg' % (int(t * 1000) % 1000))
+    path = os.path.join(yoloDir, time.strftime('%H%M%S', time.localtime(t)) + '_%03d.jpg' % (int(t * 1000) % 1000))
     if cv.imwrite(path, frame):
         yoloCount += 1
         print('[YOLO 사진] 저장: %s' % path)
@@ -513,7 +517,7 @@ def chooseMode():
     '''시작할 때 수집 모드를 고릅니다. 터미널 입력이 없으면(예: 자동 실행) 원래 기능인 주행 수집.'''
     print('수집 모드를 고르세요')
     print('  1. 주행 이미지 수집      : 차선 영역(사각형)만 잘라 200x66 → data/drive/<프로젝트>/  (자율주행 CNN 학습용)')
-    print('  2. 객체 탐지 이미지 수집 : 카메라 원본 640x480 → data/detect/raw/<날짜>/   (label.py 로 라벨링)')
+    print('  2. 객체 탐지 이미지 수집 : 카메라 원본 640x480 → data/detect/raw/<이름>_<월일>_v<번호>/   (label.py 로 라벨링)')
     print('  (실행 중에 [M] 으로 바꿀 수 있습니다)')
     while True:
         try:
@@ -523,6 +527,13 @@ def chooseMode():
         if b in ('1', '2'):
             return 'drive' if b == '1' else 'detect'
         print('1 또는 2 를 입력하세요')
+def askDetectName():
+    '''탐지 사진 폴더 이름을 묻습니다. 엔터만 치거나 터미널이 없으면 paths.DETECT_NAME.'''
+    try:
+        b = input('탐지 사진 이름 (예: doll, 엔터 = %s): ' % paths.DETECT_NAME)
+    except EOFError:
+        b = ''
+    return paths.cleanName(b.strip(), paths.DETECT_NAME)
 # Mouse Callback Function -------------------------------------------------------------------
 def controlMain(event,x,y,flags,param):
     '''
@@ -748,7 +759,7 @@ def main():
             COLLECT_MODE = 'detect' if COLLECT_MODE == 'drive' else 'drive'
             recordOn = False; oneShot = False
             if mouseCtrlState: cursorColor = GREEN
-            print('[모드] %s' % ('객체 탐지 이미지 → %s/<날짜>/' % YOLO_RAW_DIR if COLLECT_MODE == 'detect'
+            print('[모드] %s' % ('객체 탐지 이미지 → %s' % (yoloDir or '%s/%s_<월일>_v<번호>/' % (YOLO_RAW_DIR, detectName or paths.DETECT_NAME)) if COLLECT_MODE == 'detect'
                   else '주행 이미지 → %s' % (filePath if DIRECTORY_FLAG else '저장 안 됨 (gtank.py <프로젝트> 로 시작해야 저장)')))
         if keyBoard == ord('c') or keyBoard == ord('C'):     # 클리어 View/메뉴 View
             MENU_VIEW = not MENU_VIEW
@@ -886,6 +897,8 @@ if __name__ == '__main__':
     print('\n')
 
     COLLECT_MODE = chooseMode()
+    if COLLECT_MODE == 'detect':
+        detectName = askDetectName()   # 주행 모드로 시작했다가 [M] 으로 바꾸면 기본 이름
     print('수집 모드:', '주행 이미지' if COLLECT_MODE == 'drive' else '객체 탐지 이미지 (%s/)' % YOLO_RAW_DIR)
 
     # 연속 촬영 이미지 번호 지정 됬으면 시작 번호 저장 ex) python3 gi wayA 2000
@@ -971,7 +984,7 @@ if __name__ == '__main__':
         print('카메라 영역, 램프 상태, 파일 일련 번호를 저장했습니다:', pathParmeter)
     giveBackData()                                     # pickle 까지 저장한 뒤에 돌려줌 (pickle 만 root 소유로 남지 않게)
     if yoloCount:
-        print('객체 탐지 사진 %d장 저장: %s/' % (yoloCount, YOLO_RAW_DIR))
+        print('객체 탐지 사진 %d장 저장: %s/' % (yoloCount, yoloDir))
 
         print('WIN_XL:', WIN_XL, 'WIN_XR:', WIN_XR,'WIN_YU:', WIN_YU, 'WIN_YD:', WIN_YD)
         print('file Id:', fileId)

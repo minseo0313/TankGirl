@@ -7,8 +7,8 @@
 - 실행 명령과 데이터 위치는 [tankgirl/README.md](../../tankgirl/README.md), 학습·평가 순서는 [tankgirl/models/detection/README.md](../../tankgirl/models/detection/README.md)가 원본임. 이 문서는 전체 흐름과 키만 정리함
 
 ```
-[Pi]    gtank.py           2 탐지 모드(또는 [M])로 녹화 → data/detect/raw/<날짜>/*.jpg
-[Pi]    label.py           상자 그리기 → label.py --zip → data/detect/yolo_dataset.zip
+[Pi]    gtank.py           2 탐지 모드(또는 [M])로 녹화 → data/detect/raw/<이름>_<월일>_v<번호>/*.jpg
+[Pi]    label.py           상자 그리기 → label.py --zip → data/detect/<이름>_<월일>_v<번호>.zip
 [PC]    datasets/animals   zip 을 기존 데이터셋에 합침 (이전 pi_ 파일은 먼저 지움)
 [Colab] train_colab.ipynb  학습 → best.pt → evaluate.py 로 클래스별 recall 확인 → NCNN 변환
 [Pi]    autotank.py wayA   models/detection/animal_yolo26n_ncnn_model/ 을 읽어 주행 + 탐지
@@ -22,7 +22,7 @@ sudo python3 gtank.py        # 시작할 때 "2. 객체 탐지 이미지 수집"
 ```
 
 - 주행 사진(1번 모드)은 차선 영역만 200x66으로 줄인 것이라 탐지 학습에 쓰지 않음. 탐지용은 2번 모드로 찍음
-- 2번 모드는 카메라 화면 전체(640x480)를 `data/detect/raw/<날짜>/<시각>.jpg`로 저장함
+- 2번 모드는 시작할 때 사진 이름을 묻고(예: `doll`, 엔터 = `pi`), 카메라 화면 전체(640x480)를 `data/detect/raw/doll_1209_v1/<시각>.jpg`로 저장함. 실행마다 번호가 하나씩 올라간 새 폴더에 저장함
   - `[P]` 또는 마우스 가운데 버튼: 1장
   - 마우스 왼쪽 버튼(녹화): 1초마다 1장(`DETECT_SHOT_SEC`), 오른쪽 버튼: 멈춤
 - 동물 모형이나 사람이 화면에 보일 때 찍음. 낮·밤(IR), 가까이·멀리, 여러 각도로 고르게 모음
@@ -31,7 +31,7 @@ sudo python3 gtank.py        # 시작할 때 "2. 객체 탐지 이미지 수집"
 
 ```
 python3 label.py                                  # sudo 없이. 아직 안 한 사진부터 (껐다 켜면 이어서)
-python3 label.py data/detect/raw/20261208         # 그 폴더 사진만
+python3 label.py data/detect/raw/doll_1209_v1     # 그 폴더 사진만
 ```
 
 | 키 | 하는 일 |
@@ -50,7 +50,7 @@ python3 label.py data/detect/raw/20261208         # 그 폴더 사진만
 - 배경 사진은 전체의 10% 안팎. 클래스마다 상자 50개 이상을 권장함
 
 ```
-python3 label.py --zip      # train/val/test 7:2:1 → data/detect/yolo_dataset.zip (파일 이름 앞에 pi_)
+python3 label.py --zip      # 이름을 물음 → train/val/test 7:2:1 → data/detect/doll_1209_v1.zip (예전 zip 은 남김, 파일 이름 앞에 pi_)
 ```
 
 - 사진이 늘면 나눔이 바뀜. 새 zip 을 풀기 전에 데이터셋의 예전 `pi_*` 파일을 지워야 같은 사진이 train 과 test 에 함께 들어가지 않음 ([tankgirl/README.md](../../tankgirl/README.md) 3절 4단계)

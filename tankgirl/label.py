@@ -3,12 +3,12 @@
 # <label.py>  객체 탐지(YOLO) 라벨링 도구 - 라즈베리파이 안에서 (설치할 것 없음, OpenCV 창)
 #
 # $ python3 label.py                        data/detect/raw/ 사진을 한 장씩 띄워 상자를 그림 (sudo 필요 없음, 어느 폴더에서 실행해도 됨)
-# $ python3 label.py data/detect/raw/20261123   폴더를 지정하면 그 폴더(와 그 아래) 사진만
-# $ python3 label.py --zip                  라벨링한 사진을 train/val/test 7:2:1 로 나눠 data/detect/yolo_dataset.zip 생성
-# $ python3 label.py data/detect/raw/20261123 --zip   지정한 폴더의 사진만 묶기
+# $ python3 label.py data/detect/raw/doll_1209_v1   폴더를 지정하면 그 폴더(와 그 아래) 사진만
+# $ python3 label.py --zip                  라벨링한 사진을 train/val/test 7:2:1 로 나눠 data/detect/<이름>_<월일>_v<번호>.zip 생성 (이름을 물음)
+# $ python3 label.py data/detect/raw/doll_1209_v1 --zip --name doll   지정한 폴더의 사진만, 이름을 정해 묶기
 # $ python3 label.py --test                 자체 점검 (화면 없이)
 #
-# 사진: gtank.py 객체 탐지 모드(2 또는 [M])가 찍은 data/detect/raw/<날짜>/*.jpg
+# 사진: gtank.py 객체 탐지 모드(2 또는 [M])가 찍은 data/detect/raw/<이름>_<월일>_v<번호>/*.jpg
 # 라벨: 사진 옆에 같은 이름의 .txt (YOLO 형식: 클래스 중심x 중심y 폭 높이, 0~1)
 #       .txt 가 없으면 "아직 안 함", 빈 .txt 는 "동물 없음(배경 사진)"
 #       → 껐다 켜면 아직 안 한 사진부터 이어서 합니다
@@ -40,7 +40,6 @@ import paths                    # 데이터 폴더 위치: gtank.py 가 저장�
 CLASSES = ('person', 'water_deer', 'wild_boar', 'pheasant')
 COLORS = ((0, 215, 255), (60, 220, 60), (60, 60, 255), (255, 160, 60))   # BGR: 사람 노랑, 고라니 초록, 멧돼지 빨강, 꿩 파랑
 RAW_DIR = Path(paths.DETECT_RAW_DIR)
-ZIP_FILE = Path(paths.DETECT_ZIP)
 DELETED_DIR = Path(paths.DETECT_DELETED_DIR)
 ZIP_PREFIX = 'pi_'              # zip 안 파일 이름 앞에 붙임: PC 데이터셋(coco_, lila_ 등)에 합쳐도 겹치지 않고 출처가 보임
 SPLIT = (('train', 0.7), ('val', 0.2), ('test', 0.1))     # 학습 노트북이 images/<split>, labels/<split> 로 읽음
@@ -121,7 +120,7 @@ def splitImages(images, seed=SPLIT_SEED):
     nTrain = n - nVal - nTest
     return {'train': imgs[:nTrain], 'val': imgs[nTrain:nTrain + nVal], 'test': imgs[nTrain + nVal:]}
 
-def makeZip(raw=RAW_DIR, out=ZIP_FILE):
+def makeZip(raw, out):
     '''라벨이 있는 사진만 모아 학습 노트북 구조(images/<split>, labels/<split>)로 묶습니다. 묶은 장수 dict.'''
     labeled = [img for img in findImages(raw) if labelPath(img).exists()]
     if len(labeled) < 3:
@@ -241,7 +240,7 @@ class Labeler:
 
     def trash(self):
         img = self.images[self.i]
-        dst = DELETED_DIR / img.parent.name   # 예: data/detect/deleted/<날짜>/
+        dst = DELETED_DIR / img.parent.name   # 예: data/detect/deleted/doll_1209_v1/
         dst.mkdir(parents=True, exist_ok=True)
         for p in (img, labelPath(img)):
             if p.exists():
@@ -347,7 +346,8 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(description='객체 탐지(YOLO) 라벨링 도구')
     ap.add_argument('folder', nargs='?', default=str(RAW_DIR),
                     help='라벨링할 사진 폴더 (그 아래 .jpg 를 모두 찾음, 기본: %s)' % RAW_DIR)
-    ap.add_argument('--zip', action='store_true', help='라벨링한 사진을 yolo_dataset.zip 으로 묶기')
+    ap.add_argument('--zip', action='store_true', help='라벨링한 사진을 <이름>_<월일>_v<번호>.zip 으로 묶기 (예전 zip 은 덮어쓰지 않음)')
+    ap.add_argument('--name', help='zip 이름 (없으면 물어봄, 엔터 = %s)' % paths.ZIP_NAME)
     ap.add_argument('--test', action='store_true', help='자체 점검')
     ap.add_argument('--debug', action='store_true', help='마우스 신호를 터미널에 출력')
     args = ap.parse_args()
@@ -363,12 +363,17 @@ if __name__ == '__main__':
         print('%s/ 에 .jpg 사진이 없습니다. gtank.py 객체 탐지 모드(2 또는 [M])로 찍어 주세요.' % raw)
         sys.exit(1)
     if args.zip:
+        name = args.name
+        if name is None and sys.stdin.isatty():
+            name = input('zip 이름 (예: doll, 엔터 = %s): ' % paths.ZIP_NAME).strip()
+        name = paths.cleanName(name, paths.ZIP_NAME)
+        out = Path(paths.DETECT_DIR) / paths.versionName(paths.DETECT_DIR, name, '.zip')
         try:
-            n = makeZip(raw)
+            n = makeZip(raw, out)
         except ValueError as e:
             print('[묶기 실패] %s' % e)
             sys.exit(1)
-        print('%s 를 만들었습니다: train %d장, val %d장, test %d장' % (ZIP_FILE, n['train'], n['val'], n['test']))
+        print('%s 를 만들었습니다: train %d장, val %d장, test %d장' % (out, n['train'], n['val'], n['test']))
         printSummary(images)
         print('→ PC 의 tankgirl/models/detection/datasets/animals/ 에 풀어 합친 뒤 train_colab.ipynb 로 다시 학습합니다 (tankgirl/README.md)')
         sys.exit(0)

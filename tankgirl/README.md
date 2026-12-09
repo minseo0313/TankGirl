@@ -27,9 +27,9 @@ tankgirl/
 ├── data/              수집 데이터 (git 제외, 실행하면 생김)
 │   ├── drive/<프로젝트>/    주행 사진 P0001__+12.png, 차선 영역 _<프로젝트>_track.pickle, 주행 모델 _<프로젝트>_*.pt
 │   └── detect/
-│       ├── raw/<날짜>/      탐지 사진 .jpg + 같은 이름의 라벨 .txt
+│       ├── raw/<이름>_<월일>_v<번호>/   탐지 사진 .jpg + 같은 이름의 라벨 .txt (gtank.py 실행마다 새 폴더)
 │       ├── deleted/         label.py [D] 로 치운 사진
-│       └── yolo_dataset.zip label.py --zip 결과
+│       └── <이름>_<월일>_v<번호>.zip   label.py --zip 결과 (예전 zip 은 덮어쓰지 않음)
 └── runtime/           실행 중 설정·상태 파일 (git 제외)
 ```
 
@@ -44,7 +44,7 @@ tankgirl/
 |---|---|---|
 | 사진 수집 | `sudo python3 gtank.py wayA` | 시작할 때 1 주행 / 2 탐지 선택, `M` 모드 전환, 방향키·마우스 주행, 마우스 왼쪽 두 번째 클릭 녹화, `p` 탐지 사진 1장, `X` 종료 |
 | 라벨링 | `python3 label.py` | `0`~`3` 클래스, 마우스로 상자, `Space` 다음, `E` 배경, `D` 치우기, `X` 종료 |
-| 학습용 zip | `python3 label.py --zip` | `data/detect/yolo_dataset.zip` 생성 |
+| 학습용 zip | `python3 label.py --zip` | 이름을 물은 뒤 `data/detect/<이름>_<월일>_v<번호>.zip` 생성 |
 | 자동 동작 | `sudo python3 autotank.py wayA` | `G` 자율주행 시작, `Space` 정지, `X` 종료 |
 | 기능 시험 | `sudo python3 tankgirl.py wayA` | 파일 머리 주석의 키 표 참고 |
 
@@ -72,14 +72,14 @@ tankgirl/
 
 ### 탐지 모델 (YOLO)
 
-1. `sudo python3 gtank.py` → 2 탐지 모드(또는 주행 중 `M`)로 녹화 → `data/detect/raw/<날짜>/*.jpg`
+1. `sudo python3 gtank.py` → 2 탐지 모드 → 사진 이름 입력(예: `doll`, 엔터 = `pi`) → 녹화 → `data/detect/raw/doll_1209_v1/*.jpg`. 같은 날 다시 실행하면 `v2` 폴더
 2. `python3 label.py` → 같은 폴더에 라벨 `.txt` 저장. 껐다 켜면 아직 안 한 사진부터 이어서 함
-3. `python3 label.py --zip` → `data/detect/yolo_dataset.zip` (train/val/test 7:2:1, 파일 이름 앞에 `pi_`)
+3. `python3 label.py --zip` → zip 이름 입력(엔터 = `yolo_dataset`) → `data/detect/doll_1209_v1.zip` (train/val/test 7:2:1, 파일 이름 앞에 `pi_`). 다시 묶으면 `v2`가 새로 생김
 4. PC로 가져와 `tankgirl/models/detection/datasets/animals/`에 풀어 기존 데이터셋과 합침. 풀기 전에 예전 zip 에서 온 `pi_` 파일을 지움 (사진이 늘면 train/val/test 나눔이 바뀌어, 덮어 풀면 같은 사진이 train 과 test 에 함께 남음)
    ```powershell
-   scp pi@<라즈베리파이 IP>:/home/pi/tankgirl/data/detect/yolo_dataset.zip .
+   scp pi@<라즈베리파이 IP>:/home/pi/tankgirl/data/detect/doll_1209_v1.zip .
    Get-ChildItem tankgirl\models\detection\datasets\animals -Recurse -Filter 'pi_*' | Remove-Item
-   Expand-Archive yolo_dataset.zip -DestinationPath tankgirl\models\detection\datasets\animals -Force
+   Expand-Archive doll_1209_v1.zip -DestinationPath tankgirl\models\detection\datasets\animals -Force
    ```
 5. [models/detection/README.md](models/detection/README.md) 2절대로 Colab 학습 → `evaluate.py`로 멧돼지 recall 확인(목표 0.85) → NCNN 변환
 6. 결과 폴더를 라즈베리파이 `~/tankgirl/models/detection/animal_yolo26n_ncnn_model/`로 교체
