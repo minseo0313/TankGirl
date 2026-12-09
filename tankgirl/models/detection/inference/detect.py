@@ -1,4 +1,6 @@
 
+import argparse
+import sys
 from pathlib import Path
 
 import cv2
@@ -41,24 +43,56 @@ def get_signal(frame, animal_model, person_model, conf=CONF_THRESHOLD):
         frame, classes=[PERSON_CLASS_ID], conf=conf, verbose=False
     )[0]
     if len(person_result.boxes) > 0:
-        return {"signal": SIGNAL_PERSON, "conf": float(person_result.boxes.conf.max())}
+        boxes = [
+            (tuple(b.xyxy[0].tolist()), "person", float(b.conf[0]))
+            for b in person_result.boxes
+        ]
+        return {
+            "signal": SIGNAL_PERSON,
+            "conf": float(person_result.boxes.conf.max()),
+            "boxes": boxes,
+        }
 
     animal_result = animal_model.predict(frame, conf=conf, verbose=False)[0]
     if len(animal_result.boxes) > 0:
         best_idx = int(animal_result.boxes.conf.argmax())
         cls_id = int(animal_result.boxes.cls[best_idx])
         label = animal_model.names[cls_id]
-        return {"signal": label, "conf": float(animal_result.boxes.conf[best_idx])}
+        boxes = [
+            (tuple(b.xyxy[0].tolist()), animal_model.names[int(b.cls[0])], float(b.conf[0]))
+            for b in animal_result.boxes
+        ]
+        return {
+            "signal": label,
+            "conf": float(animal_result.boxes.conf[best_idx]),
+            "boxes": boxes,
+        }
 
-    return {"signal": SIGNAL_NONE, "conf": 0.0}
+    return {"signal": SIGNAL_NONE, "conf": 0.0, "boxes": []}
+
+
+def open_camera(index=0):
+    # 라즈베리파이(Linux)는 V4L2 백엔드로 열어야 하지만, PC(Windows/Mac) 에서는
+    # CAP_V4L 자체가 없어 열리지 않으므로 OS 에 맞는 백엔드를 고른다.
+    if sys.platform.startswith("linux"):
+        cap = cv2.VideoCapture(index, cv2.CAP_V4L)
+    else:
+        cap = cv2.VideoCapture(index)
+    cap.set(3, 640)  # 가로
+    cap.set(4, 480)  # 세로
+    return cap
 
 
 def main():
+    parser = argparse.ArgumentParser(description="웹캠으로 탐지 신호 확인")
+    parser.add_argument(
+        "--camera", type=int, default=0, help="카메라 장치 인덱스 (기본값 0)"
+    )
+    args = parser.parse_args()
+
     animal_model, person_model = load_models()
 
-    cap = cv2.VideoCapture(0, cv2.CAP_V4L)  # 라즈베리파이 카메라 (aicar 의 ar.py/gi.py/od.py 와 동일 방식)
-    cap.set(3, 640)  # 가로
-    cap.set(4, 480)  # 세로
+    cap = open_camera(args.camera)
     if not cap.isOpened():
         raise RuntimeError("카메라를 열 수 없습니다.")
 
@@ -68,6 +102,18 @@ def main():
             break
 
         result = get_signal(frame, animal_model, person_model)
+
+        for (x1, y1, x2, y2), label, box_conf in result["boxes"]:
+            cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), (0, 255, 0), 2)
+            cv2.putText(
+                frame,
+                f"{label} {box_conf:.2f}",
+                (int(x1), max(0, int(y1) - 8)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 0),
+                2,
+            )
 
         cv2.putText(
             frame,

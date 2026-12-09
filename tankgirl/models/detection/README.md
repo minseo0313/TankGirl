@@ -142,7 +142,7 @@ python tankgirl\models\detection\inference\detect.py
 
 화면 왼쪽 위에 `signal: PERSON / water_deer / wild_boar / pheasant / NONE` 이 나옵니다. `q` 로 끝냅니다.
 지금 `detect.py` 는 사람을 COCO 사전학습 모델(`yolo26n.pt`)로 따로 찾습니다. 새 데이터셋에는 `person` 이 들어 있으므로, test 에서 사람 recall 이 충분하면 모델 하나로 합칠 수 있습니다.
-`cv2.CAP_V4L` 는 Pi(리눅스)용이라 Windows 에서 카메라가 안 열리면 `cv2.VideoCapture(0)` 으로 바꿔 시험합니다.
+카메라 백엔드는 OS 에 따라 자동으로 선택됩니다 (Pi/리눅스는 `cv2.CAP_V4L`, Windows/Mac 은 기본 백엔드). 카메라가 여러 대면 `--camera 1` 처럼 장치 번호를 지정합니다.
 
 **Pi 용 NCNN 으로 변환**
 
