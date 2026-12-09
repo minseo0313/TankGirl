@@ -32,9 +32,9 @@ Pi 에서 사진을 찍고 라벨링하는 흐름은 [tankgirl/README.md 3절](.
 | 1 | `water_deer` 고라니 | 489 | 222 / 267 | 기존 무인카메라 데이터 400장, Roboflow waterdeer bounding box (CC BY 4.0) | `A01_*`, `wdeer_*` |
 | 2 | `wild_boar` 멧돼지 | 504 | 295 / 209 | LILA Island Conservation Camera Traps (CDLA) | `lila_*` |
 | 3 | `pheasant` 꿩 | 307 | 303 / 4 | Roboflow Pheasant (CC BY 4.0) | `pheasant_*` |
-| 4 | `teddy_bear` 곰인형 (시연용) | 186 | 186 / 0 | 팀이 Pi 카메라로 촬영 (`data_zips/white_teddy_bear_1209_v1.zip` 흰 곰인형 93장, `black_teddy_bear_1209_v1.zip` 검은 곰인형 93장) | `pi_*` |
+| 4 | `teddy_bear` 곰인형 (시연용) | 186 | 186 / 0 | 팀이 Pi 카메라로 촬영 (`data_zips/white_teddy_bear_1209_v1.zip` 흰 곰인형 93장, `black_teddy_bear_1209_v1.zip` 어두운 곳에서 IR 카메라로 찍은 곰인형 93장) | `pi_*` |
 
-- split 은 train 1,230 / val 327 / test 163 장 (2026-12-03 기준, 곰인형 제외). 곰인형 zip 이 train 65 / val 19 / test 9 장을 더합니다.
+- split 은 train 1,230 / val 327 / test 163 장 (2026-12-03 기준, 곰인형 제외). 곰인형 zip 두 개가 train 130 / val 38 / test 18 장(주간 9, 야간 9)을 더합니다.
 - 다른 클래스를 추가 학습할 때도 `teddy_bear`(4번)를 빼지 않습니다. 빠진 모델을 Pi 에 넣으면 시연용 곰인형을 찾지 못합니다.
 - 사진과 라벨은 `images/<split>/x.jpg` ↔ `labels/<split>/x.txt` 로 1:1 입니다.
 - 같은 카메라·같은 장면(연속 촬영) 사진은 한 split 에만 들어가게 나눴습니다. train 과 test 에 거의 같은 사진이 섞이면 점수가 부풀기 때문입니다.
@@ -157,7 +157,8 @@ yolo export model="tankgirl\models\detection\runs\train\animal_detection\weights
 
 - 생긴 `best_ncnn_model/` 폴더 이름을 `animal_yolo26n_ncnn_model` 로 바꿔 저장소의 `tankgirl/models/detection/` 에 있는 같은 이름 폴더와 바꿔 커밋·푸시하고, 라즈베리파이에서 `cd ~/TankGirl && git pull` 로 받습니다 (`lib/yolo_detect.py` 의 `ANIMAL_DIR`).
 - 클래스는 `person / water_deer / wild_boar / pheasant / teddy_bear` 5개이고, `label.py` 의 `CLASSES` 와 같은 순서입니다.
-- 저장소의 모델(2026-12-09 교체)은 4클래스 `best.pt` 에서 곰인형 93장을 합쳐 50 에폭 추가 학습한 결과임. test 재현율(같은 test 163장, 곰인형은 test 9장): person 0.719 → 0.581, water_deer 1.000 → 1.000, wild_boar 0.755 → 0.696, pheasant 1.000 → 0.968, teddy_bear 1.000. 사람과 멧돼지 재현율이 떨어져 다음 추가 학습에서 보강이 필요함
+- 저장소의 모델(2026-12-09 두 번째 교체, `runs/train_teddy6`)은 4클래스 `best.pt` 에서 곰인형 186장(주간 93, 야간 IR 93)을 합쳐 50 에폭 추가 학습한 결과임. 다른 클래스는 기존 데이터셋 그대로
+- Pi 와 같은 조건(입력 416, conf 0.25, 겹친 상자 하나만)으로 잰 test 재현율, 흰 곰인형만 넣은 이전 모델 → 지금 모델: person 0.650 → 0.650, water_deer 1.000 → 1.000, wild_boar 0.761 → 0.696, pheasant 1.000 → 1.000, 곰인형 주간 1.000 → 1.000, **곰인형 야간 0.000 → 1.000** (이전 모델은 야간 곰인형 9장을 모두 person 으로 잡음). 멧돼지는 46개 중 3개 덜 잡아 다음 추가 학습에서 보강이 필요함. 야간 test 는 한 번에 찍은 9장뿐이라 다른 장소·거리에서는 더 낮을 수 있음 (추정)
 - Pi 추론 시간은 `benchmark/dual_ncnn_pi_benchmark.py` 로 잽니다 (`--source images --images <사진 폴더>`, 결과는 `benchmark/results/`).
 
 ## 6. 데이터셋 다시 만들기 (`data_tools/`)
