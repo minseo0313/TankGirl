@@ -56,7 +56,7 @@ python3 label.py --zip      # 이름을 물음 → train/val/test 7:2:1 → data
 PC(Windows PowerShell)로 가져오기. 받을 폴더에서 실행하고, Pi 비밀번호를 물으면 입력함. Pi IP 는 Pi 터미널에서 `hostname -I` 로 확인함
 
 ```
-scp pi@<라즈베리파이 IP>:/home/pi/tankgirl/data/detect/boar_bear_1209_v1.zip .
+scp pi@<라즈베리파이 IP>:/home/pi/tankgirl/data/detect/black_teddy_bear_1209_v1.zip .
 ```
 
 - Pi 에서 모은 zip 은 저장소 `tankgirl/models/detection/data_zips/`에 커밋해 두면 Colab 노트북이 GitHub 에서 받아 데이터셋에 합침([models/detection/README.md](../../tankgirl/models/detection/README.md) 2절)

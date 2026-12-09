@@ -32,7 +32,7 @@ Pi 에서 사진을 찍고 라벨링하는 흐름은 [tankgirl/README.md 3절](.
 | 1 | `water_deer` 고라니 | 489 | 222 / 267 | 기존 무인카메라 데이터 400장, Roboflow waterdeer bounding box (CC BY 4.0) | `A01_*`, `wdeer_*` |
 | 2 | `wild_boar` 멧돼지 | 504 | 295 / 209 | LILA Island Conservation Camera Traps (CDLA) | `lila_*` |
 | 3 | `pheasant` 꿩 | 307 | 303 / 4 | Roboflow Pheasant (CC BY 4.0) | `pheasant_*` |
-| 4 | `teddy_bear` 곰인형 (시연용) | 93 | 93 / 0 | 팀이 Pi 카메라로 촬영 (`data_zips/teddy_bear_1209_v1.zip`) | `pi_*` |
+| 4 | `teddy_bear` 곰인형 (시연용) | 186 | 186 / 0 | 팀이 Pi 카메라로 촬영 (`data_zips/white_teddy_bear_1209_v1.zip` 흰 곰인형 93장, `black_teddy_bear_1209_v1.zip` 검은 곰인형 93장) | `pi_*` |
 
 - split 은 train 1,230 / val 327 / test 163 장 (2026-12-03 기준, 곰인형 제외). 곰인형 zip 이 train 65 / val 19 / test 9 장을 더합니다.
 - 다른 클래스를 추가 학습할 때도 `teddy_bear`(4번)를 빼지 않습니다. 빠진 모델을 Pi 에 넣으면 시연용 곰인형을 찾지 못합니다.
