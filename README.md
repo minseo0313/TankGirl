@@ -106,7 +106,7 @@ aicar/              원본 aicar 코드 (수정하지 않고 사용)
   event_server.py   원격 조회 API (조회 전용)
   od.py             객체(동물·사람) 탐지
 tankgirl/           고친 실행 파일(tankgirl.py, autotank.py, gtank.py, label.py)과 모듈 (tankgirl/README.md)
-  models/detection/ YOLO 4클래스(person·water_deer·wild_boar·pheasant) 학습·평가·벤치마크
+  models/detection/ YOLO 5클래스(person·water_deer·wild_boar·pheasant·teddy_bear) 학습·평가·벤치마크
 assets/images/      README·문서용 이미지
 docs/               캡스톤 문서 (안내: docs/README.md)
   planning/         수행계획서

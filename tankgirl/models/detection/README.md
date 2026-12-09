@@ -1,4 +1,4 @@
-# 탐지 모델 (models/detection): 사람·고라니·멧돼지·꿩 탐지 (PC·Colab 학습)
+# 탐지 모델 (models/detection): 사람·고라니·멧돼지·꿩·곰인형 탐지 (PC·Colab 학습)
 
 `tankgirl/models/detection/datasets/animals` 데이터셋으로 YOLO26n 을 학습하고, 결과 모델을 확인해서 Pi 에 올리기까지의 순서입니다.
 Pi 에서 사진을 찍고 라벨링하는 흐름은 [tankgirl/README.md 3절](../../README.md) 을 봅니다.
@@ -24,7 +24,7 @@ Pi 에서 사진을 찍고 라벨링하는 흐름은 [tankgirl/README.md 3절](.
 
 ## 1. 데이터셋
 
-클래스 순서 (`datasets/animals/data.yaml`). 라벨 txt 의 첫 숫자가 이 번호입니다.
+클래스 순서 (노트북 6번 셀이 쓰는 `data.yaml`, `label.py` 의 `CLASSES`). 라벨 txt 의 첫 숫자가 이 번호입니다. 2026-12-09 부터 5클래스입니다.
 
 | 번호 | 이름 | 사진 수 | 컬러 / 흑백(야간) | 출처 | 파일 이름 |
 |------|------|---------|-------------------|------|-----------|
@@ -32,8 +32,11 @@ Pi 에서 사진을 찍고 라벨링하는 흐름은 [tankgirl/README.md 3절](.
 | 1 | `water_deer` 고라니 | 489 | 222 / 267 | 기존 무인카메라 데이터 400장, Roboflow waterdeer bounding box (CC BY 4.0) | `A01_*`, `wdeer_*` |
 | 2 | `wild_boar` 멧돼지 | 504 | 295 / 209 | LILA Island Conservation Camera Traps (CDLA) | `lila_*` |
 | 3 | `pheasant` 꿩 | 307 | 303 / 4 | Roboflow Pheasant (CC BY 4.0) | `pheasant_*` |
+| 4 | `teddy_bear` 곰인형 (시연용) | 93 | 93 / 0 | 팀이 Pi 카메라로 촬영 (`data_zips/teddy_bear_1209_v1.zip`) | `pi_*` |
 
-- split 은 train 1,230 / val 327 / test 163 장 (2026-12-03 기준). 사진과 라벨은 `images/<split>/x.jpg` ↔ `labels/<split>/x.txt` 로 1:1 입니다.
+- split 은 train 1,230 / val 327 / test 163 장 (2026-12-03 기준, 곰인형 제외). 곰인형 zip 이 train 65 / val 19 / test 9 장을 더합니다.
+- 다른 클래스를 추가 학습할 때도 `teddy_bear`(4번)를 빼지 않습니다. 빠진 모델을 Pi 에 넣으면 시연용 곰인형을 찾지 못합니다.
+- 사진과 라벨은 `images/<split>/x.jpg` ↔ `labels/<split>/x.txt` 로 1:1 입니다.
 - 같은 카메라·같은 장면(연속 촬영) 사진은 한 split 에만 들어가게 나눴습니다. train 과 test 에 거의 같은 사진이 섞이면 점수가 부풀기 때문입니다.
 - 멧돼지 test 는 흑백(야간) 29장, 컬러 14장으로 야간 비중이 큽니다. 멧돼지 recall 이 낮으면 야간 사진부터 봅니다.
 - 고라니 컬러 사진 중 `wdeer_*` 20장은 YOLO-World 로 상자를 자동으로 그린 뒤 사람이 확인한 것입니다. 나머지는 사람이 그린 상자입니다.
@@ -153,7 +156,8 @@ yolo export model="tankgirl\models\detection\runs\train\animal_detection\weights
 ```
 
 - 생긴 `best_ncnn_model/` 폴더 이름을 `animal_yolo26n_ncnn_model` 로 바꿔 저장소의 `tankgirl/models/detection/` 에 있는 같은 이름 폴더와 바꿔 커밋·푸시하고, 라즈베리파이에서 `cd ~/TankGirl && git pull` 로 받습니다 (`lib/yolo_detect.py` 의 `ANIMAL_DIR`).
-- 클래스는 `person / water_deer / wild_boar / pheasant` 4개이고, `label.py` 의 `CLASSES` 와 같은 순서입니다.
+- 클래스는 `person / water_deer / wild_boar / pheasant / teddy_bear` 5개이고, `label.py` 의 `CLASSES` 와 같은 순서입니다.
+- 저장소의 모델(2026-12-09 교체)은 4클래스 `best.pt` 에서 곰인형 93장을 합쳐 50 에폭 추가 학습한 결과임. test 재현율(같은 test 163장, 곰인형은 test 9장): person 0.719 → 0.581, water_deer 1.000 → 1.000, wild_boar 0.755 → 0.696, pheasant 1.000 → 0.968, teddy_bear 1.000. 사람과 멧돼지 재현율이 떨어져 다음 추가 학습에서 보강이 필요함
 - Pi 추론 시간은 `benchmark/dual_ncnn_pi_benchmark.py` 로 잽니다 (`--source images --images <사진 폴더>`, 결과는 `benchmark/results/`).
 
 ## 6. 데이터셋 다시 만들기 (`data_tools/`)

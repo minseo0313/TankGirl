@@ -2,7 +2,7 @@
 
 차 한 대에서 주행 CNN(조향)과 YOLO 탐지를 함께 돌림. 갱신 2026-12-08.
 
-- 탐지 모델: YOLO26n 4클래스. 0 `person` 사람, 1 `water_deer` 고라니, 2 `wild_boar` 멧돼지, 3 `pheasant` 꿩
+- 탐지 모델: YOLO26n 5클래스. 0 `person` 사람, 1 `water_deer` 고라니, 2 `wild_boar` 멧돼지, 3 `pheasant` 꿩, 4 `teddy_bear` 시연용 곰인형(2026-12-09 추가)
 - 예전 3클래스 모델(`person / roe_deer / wild_boar`)과 그 학습 자료(`yolo/` 폴더)는 2026-12-08에 삭제함
 - 실행 명령과 데이터 위치는 [tankgirl/README.md](../../tankgirl/README.md), 학습·평가 순서는 [tankgirl/models/detection/README.md](../../tankgirl/models/detection/README.md)가 원본임. 이 문서는 전체 흐름과 키만 정리함
 
@@ -37,7 +37,7 @@ python3 label.py data/detect/raw/doll_1209_v1     # 그 폴더 사진만
 | 키 | 하는 일 |
 |----|---------|
 | 마우스로 끌기 | 상자 그리기 (지금 고른 클래스로) |
-| `0` `1` `2` `3` | 클래스: 0 `person` 사람(노랑), 1 `water_deer` 고라니(초록), 2 `wild_boar` 멧돼지(빨강), 3 `pheasant` 꿩(파랑) |
+| `0`~`4` | 클래스: 0 `person` 사람(노랑), 1 `water_deer` 고라니(초록), 2 `wild_boar` 멧돼지(빨강), 3 `pheasant` 꿩(파랑), 4 `teddy_bear` 곰인형(보라) |
 | `Z` / `C` | 마지막 상자 지우기 / 이 사진 상자 모두 지우기 |
 | `Space` `N` / `B` | 저장하고 다음 / 이전 사진 |
 | `E` | 동물 없음(배경 사진)으로 저장하고 다음 |
@@ -53,6 +53,13 @@ python3 label.py data/detect/raw/doll_1209_v1     # 그 폴더 사진만
 python3 label.py --zip      # 이름을 물음 → train/val/test 7:2:1 → data/detect/doll_1209_v1.zip (예전 zip 은 남김, 파일 이름 앞에 pi_)
 ```
 
+PC(Windows PowerShell)로 가져오기. 받을 폴더에서 실행하고, Pi 비밀번호를 물으면 입력함. Pi IP 는 Pi 터미널에서 `hostname -I` 로 확인함
+
+```
+scp pi@<라즈베리파이 IP>:/home/pi/tankgirl/data/detect/boar_bear_1209_v1.zip .
+```
+
+- Pi 에서 모은 zip 은 저장소 `tankgirl/models/detection/data_zips/`에 커밋해 두면 Colab 노트북이 GitHub 에서 받아 데이터셋에 합침([models/detection/README.md](../../tankgirl/models/detection/README.md) 2절)
 - 사진이 늘면 나눔이 바뀜. 새 zip 을 풀기 전에 데이터셋의 예전 `pi_*` 파일을 지워야 같은 사진이 train 과 test 에 함께 들어가지 않음 ([tankgirl/README.md](../../tankgirl/README.md) 3절 4단계)
 
 ## 3. 학습 (Colab)
@@ -63,8 +70,8 @@ python3 label.py --zip      # 이름을 물음 → train/val/test 7:2:1 → data
 ## 4. 주행 + 탐지 (Pi)
 
 ```
-sudo python3 autotank.py wayA     # 자동: 고라니·멧돼지·꿩을 보면 부저 + 전조등, 바퀴는 계속
-sudo python3 tankgirl.py wayA     # 기능 시험: 시작할 때 YOLO 사용 여부를 묻고, 멧돼지만 탐지
+sudo python3 autotank.py wayA     # 자동: 고라니·멧돼지·꿩·곰인형을 보면 부저 + 전조등, 바퀴는 계속
+sudo python3 tankgirl.py wayA     # 기능 시험: 시작할 때 YOLO 사용 여부를 묻고, 멧돼지·곰인형만 탐지
 ```
 
 - 시작할 때 화면에 `YOLO LOADING`이 뜨고, 모델을 다 읽으면 탐지가 켜짐. 모델이 없거나 읽지 못하면 이유를 출력하고 주행만 함

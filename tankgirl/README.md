@@ -20,7 +20,7 @@ tankgirl/
 │   ├── NEOPIXEL.py, power_check.py         전조등, 전원 상태
 │   └── plain_pickle.py    설정 pickle 을 기본 값만 읽음 (sudo 로 실행해도 파일 속 코드가 돌지 않게)
 ├── models/
-│   ├── detection/     YOLO 4클래스 학습 도구(PC·Colab), benchmark/(Pi 추론 시간), 라즈베리파이용 NCNN 모델 폴더 2개
+│   ├── detection/     YOLO 5클래스 학습 도구(PC·Colab), benchmark/(Pi 추론 시간), 라즈베리파이용 NCNN 모델 폴더 2개
 │   └── driving/       주행 모델 안내
 ├── sounds/            자극 소리 파일
 ├── events/            탐지 기록과 사진 (git 제외, 실행하면 생김)
@@ -43,7 +43,7 @@ tankgirl/
 | 하는 일 | 명령 | 주요 키 |
 |---|---|---|
 | 사진 수집 | `sudo python3 gtank.py wayA` | 시작할 때 1 주행 / 2 탐지 선택, `M` 모드 전환, 방향키·마우스 주행, 마우스 왼쪽 두 번째 클릭 녹화, `p` 탐지 사진 1장, `X` 종료 |
-| 라벨링 | `python3 label.py` | `0`~`3` 클래스, 마우스로 상자, `Space` 다음, `E` 배경, `D` 치우기, `X` 종료 |
+| 라벨링 | `python3 label.py` | `0`~`4` 클래스, 마우스로 상자, `Space` 다음, `E` 배경, `D` 치우기, `X` 종료 |
 | 학습용 zip | `python3 label.py --zip` | 이름을 물은 뒤 `data/detect/<이름>_<월일>_v<번호>.zip` 생성 |
 | 자동 동작 | `sudo python3 autotank.py wayA` | `G` 자율주행 시작, `Space` 정지, `X` 종료 |
 | 기능 시험 | `sudo python3 tankgirl.py wayA` | 파일 머리 주석의 키 표 참고 |
@@ -56,7 +56,7 @@ tankgirl/
 | 항목 | tankgirl.py (시험) | autotank.py (자동) |
 |---|---|---|
 | YOLO 사용 질문 | 시작할 때 `[Y/n]` | 묻지 않고 항상 사용 |
-| 탐지하는 동물 | 멧돼지만 (`lib/yolo_detect.py`의 `ANIMAL_NAMES`) | 고라니·멧돼지·꿩 |
+| 탐지하는 동물 | 멧돼지, 곰인형 (`lib/yolo_detect.py`의 `ANIMAL_NAMES`) | 고라니·멧돼지·꿩·곰인형 |
 | 동물을 봤을 때 | 부저 + 전조등 + 바퀴 정지 | 부저 + 전조등, 바퀴는 계속 |
 | 신호등 정지 | `s` 키로 켬 (기본 꺼짐) | 같음 |
 | 사람 | 상자만 표시, 정지하지 않음 (`PERSON_ON = False`) | 같음 |
@@ -85,7 +85,7 @@ tankgirl/
 6. 결과 폴더로 PC 저장소의 `tankgirl/models/detection/animal_yolo26n_ncnn_model/`을 교체해 커밋·푸시 → 라즈베리파이에서 `cd ~/TankGirl && git pull`
 
 - 연속 촬영 사진은 거의 같은 사진이라 train 과 test 에 섞이면 점수가 부풂. test 용 사진은 다른 날·다른 장소에서 찍은 폴더를 따로 두는 것을 권장함
-- 클래스 번호: 0 `person`, 1 `water_deer`, 2 `wild_boar`, 3 `pheasant`. 데이터셋 `data.yaml`, 라즈베리파이 모델과 같은 순서. 예전 3클래스(`roe_deer` 노루) 모델과 학습 자료는 2026-12-08에 삭제함
+- 클래스 번호: 0 `person`, 1 `water_deer`, 2 `wild_boar`, 3 `pheasant`, 4 `teddy_bear`(시연용 곰인형, 2026-12-09 추가). 데이터셋 `data.yaml`, 라즈베리파이 모델과 같은 순서. 예전 3클래스(`roe_deer` 노루) 모델과 학습 자료는 2026-12-08에 삭제함
 
 ## 4. 라즈베리파이 폴더를 이 구조로 옮기기 (한 번만)
 

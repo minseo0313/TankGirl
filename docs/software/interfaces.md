@@ -96,14 +96,14 @@ aicar/<프로젝트>/
   _<프로젝트>_model_check.pt           ← IF-03
   person_yolo26n_ncnn_model/                 ← 사람 모델
     model.ncnn.param  model.ncnn.bin  metadata.yaml
-  animal_yolo26n_ncnn_model/                 ← 동물 모델 (4클래스)
+  animal_yolo26n_ncnn_model/                 ← 동물 모델 (5클래스)
     model.ncnn.param  model.ncnn.bin  metadata.yaml
 ```
 
 | 모델 | 폴더 이름 | 입력 크기 | 쓰는 클래스 | 학습 |
 |------|-----------|-----------|-------------|------|
 | 사람 | `person_yolo26n_ncnn_model` | 416 | `person` | COCO 사전학습 그대로 (변환만) |
-| 동물 | `animal_yolo26n_ncnn_model` | 640 | `tankgirl.py`는 시험용으로 `wild_boar`만, `autotank.py`는 `water_deer`, `wild_boar`, `pheasant` (`ANIMAL_NAMES`) | 팀 데이터로 학습 |
+| 동물 | `animal_yolo26n_ncnn_model` | 640 | `tankgirl.py`는 시험용으로 `wild_boar`, `teddy_bear`만, `autotank.py`는 `water_deer`, `wild_boar`, `pheasant`, `teddy_bear` (`ANIMAL_NAMES`) | 팀 데이터로 학습 |
 
 클래스 번호와 이름 (`tankgirl/label.py`의 `CLASSES`, 학습 데이터셋 `data.yaml`):
 
@@ -113,6 +113,7 @@ aicar/<프로젝트>/
 | 1 | `water_deer` | 고라니 |
 | 2 | `wild_boar` | 멧돼지 |
 | 3 | `pheasant` | 꿩 |
+| 4 | `teddy_bear` | 시연용 곰인형. 실제 동물 대신 시연에서 동물로 취급 |
 
 지켜야 할 약속:
 - 라벨링 도구의 클래스 이름과 순서를 위 표와 똑같이 씁니다. `deer`, `boar`처럼 다르면 모델을 거부합니다.
