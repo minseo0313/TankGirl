@@ -35,3 +35,6 @@ tankgirl/events/
 
 # tankgirl 수집 데이터 (gtank.py 사진, label.py 라벨·zip): 용량이 커서 git 에 넣지 않음
 tankgirl/data/
+
+# 발표 자료 (PPT 작업 폴더)
+ppt_tasks/
