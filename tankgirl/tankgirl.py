@@ -727,6 +727,15 @@ def closePinFactory():
         Device.pin_factory.close()
         Device.pin_factory = None
 
+def servoQuietBeforeClose():
+    '''종료할 때 서보를 닫기 전에 "힘 풀기" 타이머를 모두 취소하고 펄스를 끊습니다.
+    (이동 직후 끄면 SERVO_HOLD_SEC 타이머가 닫는 도중에 신호를 다시 보내 서보가 움찔함)'''
+    for servo, name in ((servo1, SERVO1_NAME), (servo2, SERVO2_NAME)):
+        servoSweep[name] = 0
+        servoCancelTimer(name)           # 이미 도는 타이머는 끝날 때까지 기다림
+        if servo is not None:
+            servo.angle = None           # 펄스 끊기: 이 뒤로는 서보에 위치 명령이 가지 않음
+
 def cleanup():
     '''
     프로그램 종료 시 장치를 정리합니다. 정상 종료와 오류 종료 모두 호출됩니다.
@@ -738,6 +747,7 @@ def cleanup():
              ('전조등 끄기',       lambda: nx.lamp(0,0,0)),
              ('왼쪽 모터 정지',    MOTOR_L.stop),
              ('오른쪽 모터 정지',  MOTOR_R.stop),
+             ('서보 신호 끊기',    servoQuietBeforeClose),   # 닫기 전에: 남은 타이머가 닫는 중에 신호를 보내거나 핀이 튀지 않게
              ('서보모터 1 해제',   lambda: servo1 and servo1.close()),
              ('서보모터 2 해제',   lambda: servo2 and servo2.close()),
              ('자극 끄기',         stimulus.close),
