@@ -162,37 +162,22 @@ python3 label.py --zip    # yolo_dataset.zip 생성 → Colab 에서 tankgirl/mo
 
 설정과 실험 창에서 바꾼 값은 `aicar/runtime/settings.json` 에 저장되고 git 에 올라가지 않습니다. 실험으로 찾은 좋은 값은 [parameters.md](docs/business-rules/parameters.md) 와 `aicar/settings.py` 기본값에 옮겨 적습니다. 주고받는 형식은 [인터페이스 명세 IF-12](docs/software/interfaces.md#if-12-설정-gui--arpy-후기반영) 참고.
 
-## YOLO 탐지 모델 학습부터 Pi 실행까지
+## 라즈베리파이에서 실행
 
-학습 노트북은 Pi 가 아니라 **Google Colab** 에서 돌립니다. Pi 에는 결과 모델(`detect_models.zip`)만 올립니다. 아래 `wayE` 는 `ar.py` 를 실행할 때 넘기는 프로젝트 폴더 이름으로 바꿔 씁니다.
+탐지 모델(`tankgirl/models/detection/*_ncnn_model/`)은 저장소에 들어 있으므로 `git clone`, `git pull` 만으로 코드와 모델이 함께 옵니다. 처음 옮기는 순서와 실행 명령은 [tankgirl/README.md](tankgirl/README.md) 2절·4절.
 
-1. **Pi**: `python3 label.py` → `python3 label.py --zip` 으로 `~/aicar/yolo_dataset.zip` 생성
-2. **PC**: zip 가져오기 `scp pi@192.168.137.195:/home/pi/aicar/yolo_dataset.zip C:\AutoTank\`
-3. **Colab**: `tankgirl/models/detection/train_colab.ipynb` 업로드 → 런타임 유형 **T4 GPU** 로 먼저 바꿈 → 연결된 뒤 파일 창에 zip 업로드 → 모두 실행 (Drive 연결은 결과 백업용이라 허용) → `detect_models.zip` 내려받기
-4. **PC**: 모델과 코드 올리기
-   ```powershell
-   scp C:\AutoTank\detect_models.zip pi@192.168.137.195:/home/pi/aicar/
-   scp C:\AutoTank\aicar\ar.py C:\AutoTank\aicar\yolo_detect.py pi@192.168.137.195:/home/pi/aicar/
-   ```
-5. **Pi**: 풀고, 처음 한 번 라이브러리 설치, 실행
-   ```bash
-   cd ~/aicar && unzip -o detect_models.zip -d wayE
-   ls wayE | grep yolo        # animal_yolo26n_ncnn_model, person_yolo26n_ncnn_model
-   sudo pip3 install ultralytics==8.4.211 ncnn     # 처음 한 번 (ar.py 를 sudo 로 돌리므로 sudo 로 설치)
-   sudo python3 ar.py wayE
-   ```
-6. `Out` 창을 클릭하고 Enter 로 주행 모델을 고르면 터미널에 `[탐지] YOLO 모델을 읽었습니다` 가 나옵니다. 카메라에 대상이 보이면 `Out` 화면에 상자와 이름이 자동으로 그려집니다(사람 노란색, 멧돼지 빨간색, 오른쪽 위 `YOLO xxx mS`). 터미널에는 따로 출력되지 않습니다.
+```bash
+sudo pip3 install ultralytics==8.4.211 ncnn     # 처음 한 번 (sudo 로 실행하므로 sudo 로 설치)
+cd ~/tankgirl && sudo python3 autotank.py wayA
+```
 
 | 증상 | 원인 → 할 일 |
 |------|--------------|
-| `[탐지] 탐지 모델이 없어 켤 수 없습니다` (`O` 키) | 시작할 때 모델을 못 읽음. 터미널 위쪽의 `[탐지]` 줄을 보고 아래 항목 확인 |
-| `... 폴더가 없어 탐지 없이 주행만 합니다` | zip 을 다른 폴더에 풀었음 → `ar.py` 에 넘긴 폴더에 다시 풀기 |
-| `No module named 'ultralytics'` | 5번의 `sudo pip3 install` 실행 |
-| `TypeError: model='.../person_yolo26n_ncnn' is not a supported model format` | Ultralytics 는 NCNN 폴더 이름이 `_ncnn_model` 로 끝나야 읽음. 2026-11-25 이전 zip 이면 폴더 이름을 `..._ncnn_model` 로 `mv` |
+| `[탐지] ... 폴더가 없어 탐지 없이 주행만 합니다` | `~/tankgirl/models/detection/` 에 모델 폴더가 없음 → `cd ~/TankGirl && git pull` |
+| `No module named 'ultralytics'` | 위의 `sudo pip3 install` 실행 |
 | `Out` 창이 안 뜨거나 Qt 오류 | ultralytics 설치 때 들어온 `opencv-python` 과 충돌 → `sudo pip3 uninstall -y opencv-python` |
-| `ls detect_models.zip` 에서 없다고 나옴 | `~` 가 아니라 `~/aicar` 에서 확인. 그래도 없으면 4번 다시 |
 
-설치할 때 `torch` 를 새로 받으면 멈춥니다. 주행 모델은 PyTorch 2.0.1 기준이라 버전이 바뀌면 `.pt` 를 못 읽을 수 있습니다. 자세한 학습 순서는 [docs/software/YOLO.md](docs/software/YOLO.md).
+설치할 때 `torch` 를 새로 받으면 멈춥니다. 주행 모델은 PyTorch 2.0.1 기준이라 버전이 바뀌면 `.pt` 를 못 읽을 수 있습니다. 탐지 모델을 새로 학습하는 순서는 [tankgirl/README.md](tankgirl/README.md) 3절.
 
 ## 저장소에 아직 없는 원본 파일
 

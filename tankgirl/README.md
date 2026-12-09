@@ -82,7 +82,7 @@ tankgirl/
    Expand-Archive doll_1209_v1.zip -DestinationPath tankgirl\models\detection\datasets\animals -Force
    ```
 5. [models/detection/README.md](models/detection/README.md) 2절대로 Colab 학습 → `evaluate.py`로 멧돼지 recall 확인(목표 0.85) → NCNN 변환
-6. 결과 폴더를 라즈베리파이 `~/tankgirl/models/detection/animal_yolo26n_ncnn_model/`로 교체
+6. 결과 폴더로 PC 저장소의 `tankgirl/models/detection/animal_yolo26n_ncnn_model/`을 교체해 커밋·푸시 → 라즈베리파이에서 `cd ~/TankGirl && git pull`
 
 - 연속 촬영 사진은 거의 같은 사진이라 train 과 test 에 섞이면 점수가 부풂. test 용 사진은 다른 날·다른 장소에서 찍은 폴더를 따로 두는 것을 권장함
 - 클래스 번호: 0 `person`, 1 `water_deer`, 2 `wild_boar`, 3 `pheasant`. 데이터셋 `data.yaml`, 라즈베리파이 모델과 같은 순서. 예전 3클래스(`roe_deer` 노루) 모델과 학습 자료는 2026-12-08에 삭제함
@@ -96,7 +96,7 @@ mv ~/tankgirl ~/tankgirl_old
 git clone https://github.com/minseo0313/TankGirl.git ~/TankGirl
 ln -s ~/TankGirl/tankgirl ~/tankgirl
 cd ~/tankgirl
-cp -r ~/tankgirl_old/models/detection/*_ncnn_model models/detection/
+# 탐지 모델은 저장소에 들어 있으므로 옛 폴더의 모델(3클래스)은 옮기지 않음
 cp -r ~/tankgirl_old/_IMAGE ~/tankgirl_old/ts.py .
 cp -r ~/tankgirl_old/VL53L0X* . 2>/dev/null   # 거리 센서 라이브러리가 이 폴더에 있었을 때만
 cp -r ~/tankgirl_old/runtime . 2>/dev/null
