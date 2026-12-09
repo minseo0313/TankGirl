@@ -25,7 +25,7 @@
 #        오른쪽 클릭, [Space], 방향키, [G] 로 끝남. 장애물에서는 멈추고, 동물을 봐도 멈추지 않음 (방향키와 같음).
 # K: 카메라 서보 계속 돌리기를 켜거나 끕니다 (시작할 때는 가만히 있음, 설정 SCAN_ON 이 켜져 있어야 함).
 # O, 0: YOLO 동물·사람 탐지를 켜거나 끕니다 (models/detection/ 안에 탐지 모델이 있을 때).
-#        사람이 보이면 정지(적색 신호와 같음), 사람 없이 동물만 보이면 경적 한 번과 전조등.
+#        사람이 보이면 정지(적색 신호와 같음), 사람 없이 동물만 보이면 보이는 동안 경적과 전조등.
 #        [G] 자율주행 중 동물이 보이면 자율주행을 풀고 정지(다시 가려면 [G]). 방향키 주행은 멈추지 않습니다. 카메라 서보는 설정 SCAN_ON 이면 바퀴가 도는 동안만
 #        위아래·좌우로 돌고(바퀴가 멈추면 그 자리에서 멈춤), SCAN_ON 을 끄면 정면(SERVO_CENTER)에 고정합니다.
 #
@@ -277,7 +277,7 @@ AUTO_SCENARIO = 'S-A'                 # 설정 AUTO_SCENARIO 가 없는 번호�
 TOF_READ_SEC = 0.05                   # 거리 센서 읽기 간격 (초). 매 프레임 읽으면 측정을 기다리느라 루프가 느려질 수 있음
 DIST_LOG_SEC = 1.0                   # 거리 센서가 켜져 있으면 이 간격으로 [거리] 값을 기록
 AUTO_CONFIRM_SEC = 0.5                # 동물이 이만큼 계속 보여야 자동 대응 (한두 프레임 오탐으로 울리지 않게, DET-03)
-ANIMAL_HORN_SEC = 0.5                 # 동물이 새로 보이면 부저를 이만큼 한 번 "빵"
+ANIMAL_HORN_SEC = 0.5                 # 동물이 잠깐만 보여도 부저를 적어도 이만큼 울림 (보이는 동안은 계속)
 SCAN_MAX_DT = 0.2                     # 서보 계속 돌리기: 한 프레임이 오래 걸려도 이 시간만큼만 움직임 (한 번에 튀지 않게)
 scanPos = {}                          # 서보 계속 돌리기: 이름 → 지금 각도 (소수, 프레임 사이 조금씩 쌓임)
 scanDir = {}                          # 서보 계속 돌리기: 이름 → +1 / -1
@@ -844,9 +844,9 @@ def main():
         elif lightCar == 'ON':  nx.lamp(255,255,255)   # 전조등 수동 On
         elif lightCar == 'OFF' or lightCar == ' ': nx.lamp(0,0,0)        # 전조등 Off
         # 경적 -------------------------------------------------------------------------------
-        buzzer = bool(horn or scenarioHorn or startCycle < animalHornUntil)
+        buzzer = bool(horn or scenarioHorn or startCycle < animalHornUntil or animalStop)   # animalStop: 동물이 보이는 동안 계속 (지난 프레임 값)
         if buzzer != buzzerOn:                         # 켜고 끌 때만 한 줄
-            why = ('시나리오' if scenarioHorn else '동물 "빵" %.1f초' % ANIMAL_HORN_SEC if startCycle < animalHornUntil
+            why = ('시나리오' if scenarioHorn else '동물이 보임' if animalStop or startCycle < animalHornUntil
                    else hornWhy) if buzzer else ''
             print('[경적] %s' % ('켬 ← %s' % why if buzzer else '끔'))
             buzzerOn = buzzer
@@ -991,13 +991,13 @@ def main():
                     cv.putText(viewWin, f'YOLO {inferMs:4d} mS', (560,20), cv.FONT_HERSHEY_COMPLEX_SMALL, 1, WHITE)
                 if personSeen:
                     cv.putText(viewWin, 'PERSON STOP', (300,250), cv.FONT_HERSHEY_COMPLEX_SMALL, 2, YELLOW)
-        # 사람 없이 동물만 보이면 "빵" 한 번 + 전조등. [G] 자율주행 중이면 자율주행을 풀고 정지 (아래 모터 부분) ----
+        # 사람 없이 동물만 보이면 보이는 동안 부저 + 전조등. [G] 자율주행 중이면 자율주행을 풀고 정지 (아래 모터 부분) ----
         # 자동 대응(AUTO_SCARE)을 켜면 시나리오가 대신 함
         wasAnimalStop = animalStop
         animalStop = animalSeen and not personSeen and not SETTINGS['AUTO_SCARE']
         if animalStop and not wasAnimalStop:
             animalHornUntil = startCycle + ANIMAL_HORN_SEC
-            print('[탐지] 동물 → 빵 + 전조등')
+            print('[탐지] 동물 → 부저(보이는 동안) + 전조등')
         elif wasAnimalStop and not animalStop:
             print('[탐지] 동물 사라짐 → 원래대로')
         # 사람이 보이면 자극 끄고 서보 멈춤 (SAFE-06 일부). 멈춰 있을 때만 동물 쪽 자동 조준 (AIM-02) ----
