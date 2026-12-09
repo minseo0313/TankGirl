@@ -805,6 +805,7 @@ def main():
     mouseDrive = False           # 마우스 주행 중 (왼쪽 클릭으로 켜고, 오른쪽 클릭·[Space]·방향키·[G] 로 끔)
     cv.setMouseCallback('Out', onMouse)
     motorLog = None              # 지난번 [DC] 로그 (상태, 원인). 바뀔 때만 한 줄
+    autoLog = False              # 지난번 [G] 자율주행 로그 (켬/끔). 바뀔 때만 한 줄
     distance = None              # 마지막 거리 (mm). 거리 센서가 꺼져 있으면 None
     distLogTime = 0.0            # 마지막 [거리] 주기 로그 시각
     buzzerOn = False             # 지난 프레임 부저 상태 (켜고 끌 때만 로그)
@@ -1221,6 +1222,11 @@ def main():
             autoRun = False; preKey = ord(' '); signRedDelay = 0; GPIO.output(MUSIC,GPIO.LOW); mouseDrive = True
         elif click == 'R':
             mouseDrive = False; mL = 0; mR = 0
+        # [G] 자율주행 켬/끔 로그: G, Space, 방향키, 마우스, 카메라 없음, 시나리오 어디서 바뀌어도 한 곳에서 한 줄
+        if autoRun != autoLog:
+            print('[주행] [G] 자율주행 %s' % ('켬 → 동물이 보이면 정지 + 부저' if autoRun else '끔 → 동물을 봐도 멈추지 않음 (부저만)'))
+            if autoRun and not MODEL_FILE: print('  주의: 주행 모델(.pt)이 없어 조향하지 않습니다 (바퀴는 그 전 값 그대로)')
+            autoLog = autoRun
         # 서보모터 조작 (servo1 = 1 왼쪽 / 2 오른쪽 / 3 정면, servo2 = Q 왼쪽 / W 오른쪽 / E 정면, 한 번 더 누르면 멈춤) -------------------------------------
         # 숫자 키패드(NumLock)는 0xB0~0xB9 로 입력되므로 숫자열 키와 함께 확인합니다.
         servoKey = keyBoard & 0xFF                # tankgirl.py 는 키 값을 거르지 않으므로 하위 8비트만 비교
