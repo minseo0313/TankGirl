@@ -6,6 +6,7 @@
 | 파일·폴더 | 내용 |
 |-----------|------|
 | `data_zips/` | `gtank.py` 모드 1로 찍은 주행 사진 묶음 (200×66 YUV, 파일 이름에 조향각) |
+| `results/<zip 이름>/` | 학습 결과. 실행마다 `_wayA_model_check.pt`(모델), `hist.npy`(손실), `loss.png`(손실 곡선). `tankgirl.py` 는 이 폴더를 읽지 않음 |
 | `training/train_local.py` | PC 학습. `aicar/aicarA.ipynb` 와 같은 모델·설정, `aicar/dl.py` 기본값과 같은 분할 |
 
 ```
@@ -26,6 +27,7 @@ uv run --no-project --python 3.12 --with torch --with opencv-python-headless --w
 | 노트북 설정 그대로 (35 에폭에서 조기 종료) | 0.1% | 26.3° | 31.7° |
 | 조기 종료 끔 (300 에폭, 가장 좋은 에폭 137) | 13.9% | 23.0° | 35.2° |
 
+- 결과 파일: 위 표 순서대로 `results/wayA_1210_v1/notebook/`, `results/wayA_1210_v1/no_early_stop/`
 - 노트북 설정은 모든 사진에 약 −5° 를 냄 (평균값만 배움)
 - 조기 종료를 끄면 훈련 사진 R² 70.4% 까지 맞추지만 평가·시험 사진은 맞추지 못함
 - 원인: 사진에 따라갈 차선이 없음. 조향각 순서로 고른 사진에서 −98° 와 +66° 가 모두 마루 바닥과 가구만 보이고 차선 테이프가 보이지 않음 (표본 확인, 256장 전부는 보지 않음)

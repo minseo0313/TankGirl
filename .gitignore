@@ -15,6 +15,8 @@ aicar/*/
 !tankgirl/models/driving/data_zips/*.zip
 *.pickle
 *.pt
+# 주행 모델 학습 결과(.pt)는 실행별로 저장소에 보관
+!tankgirl/models/driving/results/**/*.pt
 
 # Notebook
 .ipynb_checkpoints/
